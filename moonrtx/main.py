@@ -391,10 +391,7 @@ def check_gpu_architecture() -> bool:
         print("WARNING: Unrecognized GPU RTX architecture")
         return True
 
-# MoonRTX relies on the marching_step/scene_epsilon decoupling introduced in
-# PlotOptiX 0.19.2 (exact terminator shadows) and on the >= 0.19.1 accumulation
-# semantics that the interactive-preview mode is built around
-MIN_PLOTOPTIX_VERSION = (0, 19, 2)
+MIN_PLOTOPTIX_VERSION = (0, 19, 3)
 
 def check_plotoptix_version() -> bool:
     version = plotoptix.__version__

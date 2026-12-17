@@ -955,7 +955,7 @@ class MainWindow(tk.Tk):
         if not check_plotoptix_version():
             messagebox.showerror(
                 "Error",
-                "Installed PlotOptiX version is too old. MoonRTX requires 0.19.2 or newer.\n"
+                "Installed PlotOptiX version is too old. MoonRTX requires 0.19.3 or newer.\n"
                 "Update with: pip install --upgrade -r requirements.txt")
             return
 

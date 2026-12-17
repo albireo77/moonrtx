@@ -118,14 +118,19 @@ class MoonRenderer(StatusMixin, FullScreenMixin, DialogsMixin, PlanningMixin,
     # perception; the old coupled default caused 265 m of lift = 5-7 km of
     # missing shadow near the terminator, ~2 h of shadow evolution). Do not go
     # below 1e-4: rays start leaking under the surface and darken the terrain.
-    # marching_step stays coarse for speed; marching_step_eps 3e-4 is the
-    # near-surface refinement sweet spot (1e-4 renders 3.6x slower with no
-    # visible gain). Measured on the Piazzi Smyth mount shadow at 2.8 deg sun:
-    # 18.1 km rendered vs 18.9 km geometric, at 2.4x the cost of the fastest
-    # (but badly truncating) settings - exact shadows no longer need a toggle.
+    # marching_step stays coarse for speed. marching_step_eps sets how close to
+    # the terrain the bisection places each hit, and the shadow ray starts
+    # there, so every metre of it shortens shadows by 1/tan(sun altitude)
+    # metres. The released 0.19.2 ignores the value set here (it behaves as if
+    # ~1e-4); the test build for issue #73 (branch test_eps_strategy, commit
+    # 5a85d2a5) applies it. Measured with that build at Rupes Recta, Sun 2 deg:
+    # hits 13 m above the map at 3e-4, 7 m at 1e-4, 1.7 m at 3e-5, with the
+    # shadows 0.68 / 0.47 / 0.31 km short of exact geometry and no render-time
+    # cost. 3e-5 stays clear of the ~1e-5 bisection precision floor, below
+    # which PlotOptiX's infinite-loop guard cuts the search short.
     SCENE_EPSILON = 1.0e-4
     MARCHING_STEP = 5.0e-3
-    MARCHING_STEP_EPS = 3.0e-4
+    MARCHING_STEP_EPS = 3.0e-5
 
     # Visible Sun disk, decoupled from the light source (see calculate_sun_disk).
     # It sits closer than the light, but its material lets shadow rays pass
@@ -852,7 +857,7 @@ class MoonRenderer(StatusMixin, FullScreenMixin, DialogsMixin, PlanningMixin,
         self.rt.set_ambient(0)
 
         # Tone mapping. This is the only place the viewer's gamma acts, which is
-        # what lets E/D reach exactly the picture starting at that value gives:
+        # what lets [ and ] keys reach exactly the picture starting at that value gives:
         # the textures below are decoded with SRGB_GAMMA, a property of the files.
         self.rt.set_float("tonemap_exposure", 0.9)
         self.rt.set_float("tonemap_gamma", self.gamma)
