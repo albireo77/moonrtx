@@ -4,7 +4,7 @@ SettingsMixin: the choices made in the windows, kept from one run to the next.
 The field-of-view setup is the one that costs most to lose - a telescope, an
 eyepiece or a camera typed in again every run - and the ticks and spans left in
 the planner, the graph and the profile go with it, whether the scale bars
-(D, Shift + D) are on, and whether the time toolbox (T), the toolbar (Z),
+(D, Shift + D) are on, and whether the time toolbox (T), the toolbar (X),
 the ephemeris panel (F2) and the status panel (F3) are, and where each was
 dragged to. They are read when the renderer starts and written when its window
 is closed, into a file of their own beside the caches in the data folder.

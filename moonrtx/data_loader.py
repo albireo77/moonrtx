@@ -655,7 +655,7 @@ COLOR_ALBEDO_RANGE = 0.75
 # whatever gamma the viewer asks for. Tying it to that gamma instead - which is
 # what this did until now - made a low --gamma flatten the surface into
 # something metallic and lift every faint star, on top of the tone curve it was
-# meant to change, and left the E/D keys unable to reach the same picture, since
+# meant to change, and left the gamma keys ([ and ]) unable to reach the same picture, since
 # they can only move the tone curve.
 SRGB_GAMMA = 2.2
 
