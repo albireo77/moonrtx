@@ -16,6 +16,9 @@ picture is the window's own, as PlotOptiX last put it on the canvas, laid over
 the live one as a canvas image, not rendered: showing it costs nothing, and the
 overlays drawn on the canvas - the measurement line, the compass, the frame -
 stay over it. A picture kept at another size of the window no longer fits it.
+
+With a photo placed over the Moon (see PhotoMixin) Z held shows that instead,
+drawn as the view of the moment sees it, and a tap keeps nothing.
 """
 
 from moonrtx.renderer_overlay import CanvasOverlayMixin
@@ -75,17 +78,27 @@ class BlinkMixin:
         """Z held past a tap: show the kept picture, if there is one that fits."""
         self._blink_hold = None
         rt = self.rt
+        if self.photo_placed:
+            if not self.showing_kept_picture:
+                self._show_over_live(self.photo_over_view(), rt._image_at, self.photo_label())
+            return
         if (self._blink_image is None or self._blink_size != (rt._width, rt._height)
                 or self.showing_kept_picture):
             return
-        canvas = rt._canvas
-        image = canvas.create_image(*self._blink_at, image=self._blink_image, anchor='nw')
-        # Over the live picture, and under everything drawn over that
-        canvas.tag_raise(image, rt._img_id)
-        self._blink_items = [image]
+        self._show_over_live(self._blink_image, self._blink_at, self._blink_label())
+
+    def _show_over_live(self, picture, at: tuple, label: str):
+        """Lay a picture, if there is one, over the live one, with its label."""
+        canvas = self.rt._canvas
+        self._blink_items = []
+        if picture is not None:
+            image = canvas.create_image(*at, image=picture, anchor='nw')
+            # Over the live picture, and under everything drawn over that
+            canvas.tag_raise(image, self.rt._img_id)
+            self._blink_items.append(image)
         self._blink_items.extend(self._rimmed_text(
             canvas, canvas.winfo_width() / 2, self._overlay_px(self.BLINK_LABEL_MARGIN_PX),
-            self._blink_label(), self.BLINK_LABEL_COLOR, self.BLINK_LABEL_FONT, anchor='n'))
+            label, self.BLINK_LABEL_COLOR, self.BLINK_LABEL_FONT, anchor='n'))
 
     def _blink_label(self) -> str:
         when = self._blink_time
@@ -95,7 +108,8 @@ class BlinkMixin:
     def blink_release(self):
         """
         Z up: the live picture again after a hold; after a tap, or a hold that
-        had nothing to show, the picture on the screen kept.
+        had nothing to show, the picture on the screen kept - unless a photo is
+        what Z shows.
         """
         if self.rt is None or not self._blink_held:
             return
@@ -107,5 +121,5 @@ class BlinkMixin:
             for item in self._blink_items:
                 self.rt._canvas.delete(item)
             self._blink_items = []
-        else:
+        elif not self.photo_placed:
             self.keep_picture()

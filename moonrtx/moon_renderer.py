@@ -48,6 +48,7 @@ from moonrtx.renderer_toolbar import ToolbarMixin
 from moonrtx.renderer_time_history import TimeHistoryMixin
 from moonrtx.renderer_panel_handles import PanelHandlesMixin
 from moonrtx.renderer_blink import BlinkMixin
+from moonrtx.renderer_photo import PhotoMixin
 from moonrtx.renderer_topography import TopographyMixin
 
 
@@ -57,7 +58,7 @@ class MoonRenderer(StatusMixin, FullScreenMixin, DialogsMixin, PlanningMixin,
                    CompassMixin, LocatorMixin, CatalogueMixin, ProfileMixin,
                    SettingsMixin, ScaleBarMixin, AngleScaleBarMixin, TimeToolboxMixin,
                    ToolbarMixin, TimeHistoryMixin, PanelHandlesMixin, BlinkMixin,
-                   TopographyMixin):
+                   TopographyMixin, PhotoMixin):
     """
     Renders the Moon surface as seen from a specific location on Earth
     at a specific time, with accurate solar illumination.
@@ -373,6 +374,7 @@ class MoonRenderer(StatusMixin, FullScreenMixin, DialogsMixin, PlanningMixin,
         self._init_toolbar()
         self._init_time_history()
         self._init_blink()
+        self._init_photo()
 
         # Pins settings
         self.pins_visible = True  # Pins visible by default
@@ -1476,7 +1478,7 @@ def toolbox_takes_key(event) -> bool:
 # While a window holding the keys is open - the planner, its graph, the finders,
 # the rise and set chart (see DialogsMixin._dialog_window) - these keys of the
 # main window do nothing: they open another window over it (F, K, A, E, U, V,
-# Shift+B, F1, F12). Everything else - the overlays, the labels, the view, and
+# Shift+B, Shift+Z, F1, F12). Everything else - the overlays, the labels, the view, and
 # the clock too, which the mouse can move under such a window anyway (the time
 # toolbar, the profile, another window's Go) and which the windows showing it
 # follow (see MoonRenderer.follow_clock) - goes on working
@@ -1496,25 +1498,34 @@ KEY_TAKING_CLASSES = frozenset({
 })
 
 
+def typed_into_window(event, main_window) -> bool:
+    """
+    Whether a key was typed into a widget of another window that takes keys
+    (see KEY_TAKING_CLASSES). A toolbar button is the main window's.
+    """
+    widget = getattr(event, "widget", None)
+    if widget is None:
+        return False
+    try:
+        return (widget.winfo_toplevel() is not main_window
+                and widget.winfo_class() in KEY_TAKING_CLASSES)
+    except Exception:                   # a widget gone, or not a widget at all
+        return True
+
+
 def window_holds_key(event, main_window) -> bool:
     """
     Whether an open window holding the keys keeps this one from the main
-    window: a key typed into a widget of another window that takes keys (see
-    KEY_TAKING_CLASSES), and anywhere the ones listed above. A toolbar button
-    is the main window's.
+    window: a key typed into it (see typed_into_window), and anywhere the ones
+    listed above.
     """
-    widget = getattr(event, "widget", None)
-    if widget is not None:
-        try:
-            if (widget.winfo_toplevel() is not main_window
-                    and widget.winfo_class() in KEY_TAKING_CLASSES):
-                return True
-        except Exception:               # a widget gone, or not a widget at all
-            return True
+    if typed_into_window(event, main_window):
+        return True
     key = event.keysym.lower()
     if event.keysym in WINDOW_HELD_KEYSYMS or key in WINDOW_HELD_LETTERS:
         return True
-    return key == 'b' and bool(event.state & 0x1)     # Shift+B, the frame's setup
+    # Shift+B, the frame's setup, and Shift+Z, the photo's window
+    return key in ('b', 'z') and bool(event.state & 0x1)
 
 
 def run_renderer(dt_local: datetime,
@@ -1650,6 +1661,11 @@ def run_renderer(dt_local: datetime,
         if (moon_renderer.search_dialog_open
                 and window_holds_key(event, moon_renderer.rt._root)):
             return
+        # The photo's window holds no keys, being worked beside the Moon, but the
+        # time typed into it is not for the Moon
+        if (moon_renderer.photo_window_open
+                and typed_into_window(event, moon_renderer.rt._root)):
+            return
         # Not a toolbar button, though, which is no typing: its Delete, Backspace
         # or End would otherwise go to a time field holding the keyboard
         if (moon_renderer.toolbox_focused and not getattr(event, "from_toolbar", False)
@@ -1774,8 +1790,12 @@ def run_renderer(dt_local: datetime,
         elif event.keysym.lower() == 'y':
             moon_renderer.toggle_sub_points()
         elif event.keysym.lower() == 'z':
-            # A tap or a hold, told apart as it is let go (see custom_key_released)
-            moon_renderer.blink_press()
+            # Shift opens the photo's window. Z alone is a tap or a hold, told
+            # apart as it is let go (see custom_key_released)
+            if event.state & 0x1:
+                moon_renderer.photo_dialog()
+            else:
+                moon_renderer.blink_press()
         elif event.keysym == 'space':
             moon_renderer.center_view_on_cursor(event)
         elif event.keysym.lower() in ('q', 'w'):
@@ -1857,6 +1877,7 @@ def run_renderer(dt_local: datetime,
     def custom_update_content(*args):
         original_update_content(*args)
         moon_renderer.refresh_readout_after_frame()
+        moon_renderer.match_photo_after_frame()
 
     moon_renderer.rt._gui_update_content = custom_update_content
 
@@ -1906,7 +1927,9 @@ def run_renderer(dt_local: datetime,
             slop = moon_renderer._overlay_px(moon_renderer.CLICK_SLOP_PX)
             if (abs(event.x - pressed_at[0]) <= slop
                     and abs(event.y - pressed_at[1]) <= slop):
-                moon_renderer.name_feature_at(event)
+                # A place pointed out for a photo, or a feature to be named
+                if not moon_renderer.photo_click_on_moon(event):
+                    moon_renderer.name_feature_at(event)
 
     def custom_motion_pressed(event):
         if moon_renderer.selecting_area:

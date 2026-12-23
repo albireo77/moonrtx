@@ -192,7 +192,8 @@ class ToolbarMixin:
         blink.pack(side=tk.LEFT, padx=1)
         blink.bind("<ButtonPress-1>", lambda _event: self.blink_press(), add="+")
         blink.bind("<ButtonRelease-1>", lambda _event: self.blink_release(), add="+")
-        ToolTip(blink, "Click to keep the picture, hold to see the kept one (Z)")
+        ToolTip(blink, "Click to keep the picture, hold to see the kept one, or the photo (Z)")
+        button("🖼", 'z', "Compare with a photo (Shift + Z)", shift=True)
 
         # The view
         group()
