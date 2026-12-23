@@ -50,6 +50,7 @@ from moonrtx.renderer_panel_handles import PanelHandlesMixin
 from moonrtx.renderer_blink import BlinkMixin
 from moonrtx.renderer_photo import PhotoMixin
 from moonrtx.renderer_topography import TopographyMixin
+from moonrtx.renderer_sunlight import SunlightMixin
 
 
 class MoonRenderer(StatusMixin, FullScreenMixin, DialogsMixin, PlanningMixin,
@@ -58,7 +59,7 @@ class MoonRenderer(StatusMixin, FullScreenMixin, DialogsMixin, PlanningMixin,
                    CompassMixin, LocatorMixin, CatalogueMixin, ProfileMixin,
                    SettingsMixin, ScaleBarMixin, AngleScaleBarMixin, TimeToolboxMixin,
                    ToolbarMixin, TimeHistoryMixin, PanelHandlesMixin, BlinkMixin,
-                   TopographyMixin, PhotoMixin):
+                   TopographyMixin, PhotoMixin, SunlightMixin):
     """
     Renders the Moon surface as seen from a specific location on Earth
     at a specific time, with accurate solar illumination.
@@ -520,9 +521,11 @@ class MoonRenderer(StatusMixin, FullScreenMixin, DialogsMixin, PlanningMixin,
         """
         The light's radiance: the brightness setting, raised by the square of
         however much the light has been shrunk towards a point for an eclipse
-        (see SUN_POINT_RADIUS), so the surface is lit the same either way.
+        (see SUN_POINT_RADIUS), so the surface is lit the same either way, and
+        by the most the square across the light lets through (see SunlightMixin).
         """
-        return self.brightness * self.SUN_BRIGHTNESS_SCALE * getattr(self, "_sun_light_boost", 1.0)
+        return (self.brightness * self.SUN_BRIGHTNESS_SCALE * getattr(self, "_sun_light_boost", 1.0)
+                * self._sun_screen_boost)
 
     def change_gamma(self, delta: float):
         """
@@ -951,6 +954,8 @@ class MoonRenderer(StatusMixin, FullScreenMixin, DialogsMixin, PlanningMixin,
                          u=[self.EARTH_SHADOW_PARKED, 0.0, 0.0], v=[0.0, 0.0, self.EARTH_SHADOW_PARKED],
                          c=[1.0, 1.0, 1.0])
 
+        self._init_sun_screen()
+
 
     def calculate_light_pos(self) -> list:
         """
@@ -1320,6 +1325,7 @@ class MoonRenderer(StatusMixin, FullScreenMixin, DialogsMixin, PlanningMixin,
             self.rt.update_data(self.MOON_OBJECT_NAME, u=u_new, v=v_new)
             self.rt.update_data(self.SUN_DISK_NAME, pos=[sun_disk_pos], r=sun_disk_radius)
             self._place_earth_shadow(shadow)
+            self._place_sun_screen(point_sun=shadow["inside"])
             # Light radius follows the true solar angular size seen from the Moon.
             # Light color is radiance, so illumination scales with angular size
             # squared, reproducing the real annual 1/d^2 brightness variation.
