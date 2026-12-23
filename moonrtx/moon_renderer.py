@@ -112,13 +112,21 @@ class MoonRenderer(StatusMixin, FullScreenMixin, DialogsMixin, PlanningMixin,
     # Displaced-surface ray tracing settings for PlotOptiX >= 0.19.2, which
     # decoupled the ray-marching step from the self-intersection epsilon
     # (added upstream for MoonRTX, see
-    # https://github.com/rnd-team-dev/plotoptix/issues/71). scene_epsilon now
-    # only lifts hit points and shadow-ray origins off the terrain: 1e-4 scene
-    # units = 17 m (~0.3 km of shadow-tip error at 3 deg sun altitude, below
-    # perception; the old coupled default caused 265 m of lift = 5-7 km of
-    # missing shadow near the terminator, ~2 h of shadow evolution). Do not go
-    # below 1e-4: rays start leaking under the surface and darken the terrain.
-    # marching_step stays coarse for speed. marching_step_eps sets how close to
+    # https://github.com/rnd-team-dev/plotoptix/issues/71). The old coupled
+    # default made shadows near the terminator 5-7 km too short, ~2 h of shadow
+    # evolution.
+    # scene_epsilon was the lift of shadow-ray origins off the terrain (1e-4
+    # scene units = 17 m). On 0.19.3 it no longer decides shadow length: values
+    # from 1e-4 down to 1e-6 put the shadow in Archimedes within 0.2 minutes of
+    # shadow evolution of each other, so it stays at 1e-4.
+    # marching_step is how far a ray advances between looks at the terrain, and
+    # it does decide shadow length: a shadow ray jumps any crest narrower than
+    # its step, and the ground behind is lit. The earlier 5e-3 (870 m) left
+    # stripes along shadow edges and the shadow in Archimedes, Sun at about
+    # 3.4 deg, short by 7.8 minutes of evolution against 2e-4, where it has
+    # converged; 2e-3 leaves 1.8 of them and 1e-3 (170 m) leaves 0.5. A frame
+    # takes up to 1.6 times as long at 1e-3 as at 5e-3.
+    # marching_step_eps sets how close to
     # the terrain the bisection places each hit, and the shadow ray starts
     # there, so every metre of it shortens shadows by 1/tan(sun altitude)
     # metres. The released 0.19.2 ignores the value set here (it behaves as if
@@ -129,7 +137,7 @@ class MoonRenderer(StatusMixin, FullScreenMixin, DialogsMixin, PlanningMixin,
     # cost. 3e-5 stays clear of the ~1e-5 bisection precision floor, below
     # which PlotOptiX's infinite-loop guard cuts the search short.
     SCENE_EPSILON = 1.0e-4
-    MARCHING_STEP = 5.0e-3
+    MARCHING_STEP = 1.0e-3
     MARCHING_STEP_EPS = 3.0e-5
 
     # Visible Sun disk, decoupled from the light source (see calculate_sun_disk).
@@ -845,7 +853,7 @@ class MoonRenderer(StatusMixin, FullScreenMixin, DialogsMixin, PlanningMixin,
         # Direct sunlight only, no light bounced from one part of the surface to another.
         self.rt.set_uint("path_seg_range", 1, 1)
 
-        # Exact terminator shadows at interactive speed (see SCENE_EPSILON comment)
+        # Exact terminator shadows at interactive speed (see MARCHING_STEP comment)
         self.rt.set_float("scene_epsilon", self.SCENE_EPSILON)
         self.rt.set_float("marching_step", self.MARCHING_STEP)
         self.rt.set_float("marching_step_eps", self.MARCHING_STEP_EPS)
