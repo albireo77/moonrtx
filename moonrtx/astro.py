@@ -840,6 +840,20 @@ CLAIR_OBSCUR_EVENTS = (
         "Eyes of Clavius", -58.4, -14.4, -0.5, 2.5, True,
         "Sunrise over Clavius, when the rims of the crater chain on its floor "
         "light up as a curving row of bright rings."),
+    # The window is measured on renders of the ray at both ends of the Sun's
+    # yearly swing in latitude, which agree to 0.1 degrees: below it the floor
+    # is all but dark, above it over a quarter is lit and the ray is gone
+    ClairObscurEvent(
+        "Hesiodus ray", -29.42, -16.42, 1.0, 2.0, True,
+        "Sunrise through the gap in the wall shared with Pitatus, laying a "
+        "wedge of light across the dark floor of Hesiodus. Faint: raise the "
+        "brightness (+)."),
+    # Measured the same way: below it the floor is still almost black, above it
+    # the spires have shrunk to a ragged edge
+    ClairObscurEvent(
+        "Plato spires", 51.62, -9.38, 1.5, 3.0, True,
+        "Sunrise over Plato, the peaks of its eastern wall throwing long "
+        "pointed shadows across the smooth floor. They shorten as you watch."),
     ClairObscurEvent(
         "Rupes Recta dark", -21.8, -7.8, 1.0, 8.0, True,
         "The Straight Wall casting its shadow after local sunrise, drawing a "

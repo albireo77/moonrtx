@@ -70,7 +70,7 @@ where `--init-view` parameter value is taken from the screenshot default filenam
 **R** - Toggle locator showing where on the Moon the view is  
 **D** - Toggle scale bar (kilometres, at the centre of the view)  
 **F** - Search for Moon features (craters, mounts etc.) or go to lat lon  
-**A** - Find clair-obscur events (Lunar X, Lunar V, Jewelled Handle, Eyes of Clavius, Rupes Recta)  
+**A** - Find clair-obscur events (Lunar X, Jewelled Handle, Rupes Recta ...)  
 **E** - Find lunar eclipses  
 **U** - Chart when the Moon is up over the coming month  
 **K** - Open observation planner (terminator / libration) for Moon feature in status bar  
@@ -139,7 +139,7 @@ This export uses PlotOptiX's hardware-accelerated NVENC encoder producing high q
 ![Alphonsus](images/alphonsus.jpg)
 **Rise and set window**
 ![Rise and set window](images/rise_and_set.jpg)
-**Observation Planner Graph window (blue line is near side boundary enabled by Y key)**
+**Observation Planner Graph window (blue line is near/far side boundary enabled by Y key)**
 ![Observation Planner](images/graph.jpg)
 **Field of view frame**
 ![Theophilus](images/fov.jpg)
