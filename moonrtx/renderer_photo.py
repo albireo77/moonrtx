@@ -10,7 +10,9 @@ stepped to see which moment fits best, without aligning it again.
 
 Where the two are lit too differently for it to be found, or the photo shows
 too little, it is placed by hand: a place clicked in the photo, then the same
-one on the Moon, three times over or more.
+one on the Moon, three times over or more. Either way it is then fitted closer
+against the relief at the photo's own scale (see moon_photo.refine), so how far
+off the view was does not matter.
 """
 
 import os
@@ -25,7 +27,7 @@ from PIL import Image, ImageTk
 
 from moonrtx import astro
 from moonrtx.moon_photo import (HAND_MIN_POINTS, PlacedPhoto, Sight, View, photo_time,
-                                place_by_hand, read_photo, register)
+                                place_by_hand, read_photo, refine, register, worth_refining)
 from moonrtx.renderer_overlay import CanvasOverlayMixin
 from moonrtx.renderer_status import timezone_name
 
@@ -99,6 +101,16 @@ class PhotoMixin:
         return View(to_body @ eye / self.reference_radius, to_body @ right, to_body @ up,
                     to_body @ forward, tan_right, tan_up, self.rt._width, self.rt._height)
 
+    def _photo_relief(self, ground: np.ndarray) -> np.ndarray:
+        """The relief under points of the Moon (see moon_photo.Relief)."""
+        lat = np.degrees(np.arcsin(np.clip(ground[:, 2] / np.linalg.norm(ground, axis=1), -1.0, 1.0)))
+        lon = np.degrees(np.arctan2(ground[:, 0], -ground[:, 1]))
+        return self._ground_factor(lat, lon) * self.elevation_radius_scale
+
+    def _photo_relief_km(self) -> float:
+        """How fine the relief is: the ground between two of its heights."""
+        return np.pi * self.MOON_RADIUS_KM / self.elevation.shape[0]
+
     def photo_over_view(self) -> Optional[ImageTk.PhotoImage]:
         """
         The photo as the view on the screen sees it, clear where it shows
@@ -109,7 +121,7 @@ class PhotoMixin:
                                                 self.rt._image_scale, id(self._photo_placed)))
         if self._photo_shown is None or self._photo_shown[0] != state:
             view = self._photo_view()
-            drawn = None if view is None else self._photo_placed.over(view)
+            drawn = None if view is None else self._photo_placed.over(view, self._photo_relief)
             image = None
             if drawn is not None and drawn[..., 3].any():
                 picture = Image.fromarray(np.ascontiguousarray(self._as_on_screen(drawn)), "RGBA")
@@ -214,7 +226,8 @@ class PhotoMixin:
     def _photo_sight(self, moment: datetime) -> Sight:
         """The Moon as it was seen at that moment; ValueError for a date out of range."""
         ephem = astro.calculate_moon_ephemeris(self.in_observer_clock(moment), self.parallactic_mode)
-        return Sight.of(ephem.rotation_matrix, ephem.distance)
+        return Sight.of(ephem.rotation_matrix, ephem.distance,
+                        self._unit_vectors(ephem.subsolar_lat, ephem.subsolar_lon)[0])
 
     # ---- finding its place ----
 
@@ -273,19 +286,39 @@ class PhotoMixin:
         with self.rt._padlock:
             rendered = self.rt._img_rgba[..., :3].copy()
         search["stage"] = "match"
-        serial, picture, sight, moment = (self._photo_serial, self._photo_picture,
-                                          search["sight"], search["moment"])
+        picture, sight, moment = self._photo_picture, search["sight"], search["moment"]
+
+        def work():
+            found = register(picture, rendered, view, sight, self._photo_relief)
+            closer = None
+            if found is not None and worth_refining(found.photo, view, self._photo_relief_km()):
+                closer = refine(found.photo, self._photo_relief, self._photo_relief_km())
+            return closer or found, closer is not None
+
+        def done(found: dict):
+            self._photo_search = None
+            self._photo_found(found, view, moment)
+            self._photo_changed()
+
+        self._photo_work(work, done)
+
+    def _photo_work(self, work, done):
+        """
+        Do a few seconds of work on a thread of its own, to leave the window
+        alive - it must touch nothing of Tk - and then call done with what came
+        of it: a dict of the "result", or of the "error". Not called when the
+        photo has been placed anew or put away meanwhile.
+        """
+        serial = self._photo_serial
         found = {}
 
-        # A few seconds of work, on a thread of its own to leave the window
-        # alive. It is handed arrays and nothing of Tk
-        def work():
+        def run():
             try:
-                found["registration"] = register(picture, rendered, view, sight)
+                found["result"] = work()
             except Exception as e:
                 found["error"] = e
 
-        worker = threading.Thread(target=work, daemon=True)
+        worker = threading.Thread(target=run, daemon=True)
         worker.start()
 
         def look():
@@ -294,9 +327,7 @@ class PhotoMixin:
             if worker.is_alive():
                 self.rt._root.after(self.PHOTO_POLL_MS, look)
                 return
-            self._photo_search = None
-            self._photo_found(found, view, moment)
-            self._photo_changed()
+            done(found)
 
         self.rt._root.after(self.PHOTO_POLL_MS, look)
 
@@ -306,7 +337,7 @@ class PhotoMixin:
             print(f"Photo not matched: {found['error']!r}")
             self._photo_say("Something went wrong in matching it; the console says what.")
             return
-        registration = found["registration"]
+        registration, refined = found["result"]
         if registration is None:
             kept = " It stays where it was placed before." if self.photo_placed else ""
             self._photo_say("Not found in this view. Bring the ground it shows onto the screen, "
@@ -319,7 +350,7 @@ class PhotoMixin:
         text = (f"Aligned: {registration.agreeing} details agree, to {registration.error_km:.1f} km"
                 f"{', the photo being mirrored' if registration.photo.mirrored else ''}. "
                 "Hold Z to see it over the view.")
-        if view.km_per_pixel() * registration.photo.pixels_per_km > self.PHOTO_COARSE_VIEW:
+        if not refined and view.km_per_pixel() * registration.photo.pixels_per_km > self.PHOTO_COARSE_VIEW:
             text += " Zoom in on its ground and align again for a closer fit."
         self._photo_say(text)
 
@@ -383,8 +414,9 @@ class PhotoMixin:
                 moment = self._photo_moment()
                 pixels = np.array([pixel for pixel, _ in self._photo_points], dtype=float)
                 lats, lons = np.array([place for _, place in self._photo_points], dtype=float).T
-                placed = place_by_hand(self._photo_picture, pixels, self._unit_vectors(lats, lons),
-                                       self._photo_sight(moment))
+                ground = self._unit_vectors(lats, lons)
+                ground *= self._photo_relief(ground)[:, None]
+                placed = place_by_hand(self._photo_picture, pixels, ground, self._photo_sight(moment))
             except (ValueError, OverflowError) as e:
                 said = f"{e}."
             else:
@@ -394,12 +426,38 @@ class PhotoMixin:
                     self._forget_photo_place()
                     self._photo_placed, error_km = placed
                     self._photo_placed_at = moment
+                    self._refine_photo_by_hand()
                     said = (f"Placed by {len(self._photo_points)} places, which agree to "
                             f"{error_km:.1f} km. Hold Z to see it over the view; more places "
                             "make it closer.")
         self._draw_photo_marks()
         self._say_hand_step(said)
         self._photo_changed()
+
+    def _refine_photo_by_hand(self):
+        """
+        Fit the photo just placed by hand closer: clicks are a few pixels off,
+        which from far away is kilometres. Until that is done, and where too few
+        details agree for it, the photo stays as the places have it.
+        """
+        placed = self._photo_placed
+
+        def done(found: dict):
+            if "error" in found:
+                print(f"Photo not fitted closer: {found['error']!r}")
+            closer = found.get("result")
+            if closer is None:
+                return
+            self._photo_placed = closer.photo
+            self._photo_shown = None
+            said = (f"Placed, and fitted closer: {closer.agreeing} details agree, to "
+                    f"{closer.error_km:.1f} km. Hold Z to see it over the view.")
+            if self._photo_by_hand and self._photo_point is None:
+                self._say_hand_step(said)
+            elif not self._photo_by_hand:
+                self._photo_say(said)
+
+        self._photo_work(lambda: refine(placed, self._photo_relief, self._photo_relief_km()), done)
 
     def _draw_photo_marks(self):
         """Mark the places pointed out on the Moon, by number, while they are being."""

@@ -10,12 +10,19 @@ from the ground to the photo. So the photo keeps its place while the view and
 the clock move under it, and nothing has to be matched twice.
 
 Two things make that exact enough to compare shadows by. The Moon is taken as
-a globe, not a flat picture; and the photo is seen from the observer's true
+the ground it is, every place at its own height: the maria lie some 3 km below
+the globe the heights are counted from, and a view turned to another side of
+the Moon shows them shifted by as much. And the photo is seen from the observer's true
 distance, some 220 Moon radii, while the render's camera stands at about 30
 (see MoonRenderer.CAMERA_DISTANCE) and shows the globe a few percent differently
 from its middle to its limb. All that is then left to find is how the photo was
 framed - its scale, its turn, its place, whether it is mirrored - and that is an
 affine map, the field of a photo of the Moon being far too narrow for more.
+
+How closely the framing is found depends on the view it is found in: from the
+whole disk, or by a few clicks, it is off by kilometres, which show as soon as
+the view is zoomed in. So it is found twice, the second time from the relief lit
+and drawn just as the photo has it, whatever the view (see refine).
 
 Points on the Moon are in its own body frame throughout, in units of its
 reference radius. There is nothing of Tk or of the renderer here.
@@ -24,7 +31,7 @@ reference radius. There is nothing of Tk or of the renderer here.
 import os
 import re
 from datetime import datetime, timedelta
-from typing import NamedTuple, Optional
+from typing import Callable, NamedTuple, Optional
 
 import cv2
 import numpy as np
@@ -56,6 +63,21 @@ MATCH_MIN_AGREEING = 15
 # - refraction flattens a low Moon - and more is a wrong match
 MATCH_MAX_STRETCH = 1.12
 
+# The longest side the relief is drawn at for the closer fit (see refine), and how
+# far that may move the photo's corners, as a share of its longest side: a rough
+# place is not further off than this, and a fit that says so is a wrong one
+REFINE_MAX_SIDE = 1600
+REFINE_MAX_MOVE = 0.25
+# A view no coarser than this many times the photo - or the relief, where that is
+# the coarser - fits it at least as closely by itself, having the shadows and
+# the colours of the ground as well
+REFINE_COARSER_VIEW = 1.5
+
+# No ground stands higher than this, in Moon radii: the highest is 10.8 km up
+HIGHEST_GROUND = 1.007
+# Rounds of following a line of sight to the ground at the height found there
+GROUND_ROUNDS = 3
+
 # The fewest places to be pointed out by hand: two would fix the framing but not
 # whether the photo is mirrored
 HAND_MIN_POINTS = 3
@@ -64,6 +86,9 @@ HAND_MIN_POINTS = 3
 # to the ground, and what lies between is filled in: the ground runs smoothly
 # from one to the next, and a large window would otherwise take a second
 OVERLAY_GRID_PX = 4
+# How far a place may be from where a smooth globe would have it, seen from
+# another side: the lowest ground is 9 km down, the highest 11 up
+OVERLAY_MARGIN_KM = 30.0
 
 
 # ---- the file ----
@@ -137,6 +162,30 @@ def photo_time(path: str) -> Optional[tuple]:
 
 # ---- the view, and the Moon in it ----
 
+# How far from the Moon's centre the ground is under each of these points, an
+# (n, 3) array: n distances, in Moon radii
+Relief = Callable[[np.ndarray], np.ndarray]
+
+
+def _ground_seen(eye: np.ndarray, sight: np.ndarray, relief: Optional[Relief]) -> tuple:
+    """
+    The ground each line of sight from the eye meets, and whether it meets any.
+    One that passes the Moon by gives the point where it is closest to its
+    centre - which at the limb is the same place, so the sky round the Moon
+    carries on from it. sight is an (n, 3) array of unit vectors; without a
+    relief the Moon is a smooth globe.
+    """
+    nearest = -(sight @ eye)
+    beside = eye @ eye - nearest ** 2           # squared distance from the centre
+    radius = 1.0
+    for rounds_left in range(GROUND_ROUNDS if relief else 0, -1, -1):
+        inside = radius ** 2 - beside
+        ground = eye + (nearest - np.sqrt(np.maximum(inside, 0.0)))[:, None] * sight
+        if rounds_left:
+            radius = relief(ground)
+    return ground, inside > 0.0
+
+
 class View(NamedTuple):
     """
     The render's camera, with what it takes to follow a pixel to the ground.
@@ -152,21 +201,13 @@ class View(NamedTuple):
     width: int
     height: int
 
-    def ground(self, pixels: np.ndarray) -> np.ndarray:
-        """
-        The points of the Moon at these pixels, an (n, 2) array: where the line
-        of sight meets the globe, or for a pixel of the sky, where the line
-        passes closest to its centre - which at the limb is the same place, so
-        the sky round the Moon carries on from it.
-        """
+    def ground(self, pixels: np.ndarray, relief: Optional[Relief]) -> np.ndarray:
+        """The points of the Moon at these pixels, an (n, 2) array (see _ground_seen)."""
         x = (2.0 * (pixels[:, 0] + 0.5) / self.width - 1.0) * self.tan_right
         y = (1.0 - 2.0 * (pixels[:, 1] + 0.5) / self.height) * self.tan_up
         sight = self.forward + x[:, None] * self.right + y[:, None] * self.up
         sight /= np.linalg.norm(sight, axis=1)[:, None]
-        nearest = -(sight @ self.eye)
-        inside = nearest ** 2 - (self.eye @ self.eye - 1.0)
-        along = nearest - np.sqrt(np.maximum(inside, 0.0))
-        return self.eye + along[:, None] * sight
+        return _ground_seen(self.eye, sight, relief)[0]
 
     def km_per_pixel(self) -> float:
         """How much ground a pixel at the middle of the view covers."""
@@ -178,17 +219,19 @@ class Sight(NamedTuple):
     eye: np.ndarray             # where the observer was: body frame, Moon radii
     right: np.ndarray
     up: np.ndarray
+    sun: np.ndarray             # the direction of the Sun, a unit vector
 
     @classmethod
-    def of(cls, moon_rotation: np.ndarray, distance_km: float) -> "Sight":
+    def of(cls, moon_rotation: np.ndarray, distance_km: float, sun: np.ndarray) -> "Sight":
         """
         From the ephemeris of the moment: the observer is in the scene's -Y
-        direction, up is its Z.
+        direction, up is its Z. The Sun's direction is in the body frame.
         """
         to_body = np.asarray(moon_rotation, dtype=float).T
         return cls(to_body @ np.array([0.0, -distance_km / MOON_RADIUS_KM, 0.0]),
                    to_body @ np.array([1.0, 0.0, 0.0]),
-                   to_body @ np.array([0.0, 0.0, 1.0]))
+                   to_body @ np.array([0.0, 0.0, 1.0]),
+                   np.asarray(sun, dtype=float))
 
     def on_plane(self, ground: np.ndarray) -> np.ndarray:
         """
@@ -201,13 +244,22 @@ class Sight(NamedTuple):
         return np.column_stack((ground @ self.right, ground @ self.up)) \
             * nearer[:, None] * MOON_RADIUS_KM
 
+    def ground(self, plane: np.ndarray, relief: Relief) -> tuple:
+        """
+        The other way about: the points of the Moon seen at these places of the
+        plane, and whether there is any ground there (see _ground_seen).
+        """
+        sight = (plane[:, :1] * self.right + plane[:, 1:] * self.up) / MOON_RADIUS_KM - self.eye
+        sight /= np.linalg.norm(sight, axis=1)[:, None]
+        return _ground_seen(self.eye, sight, relief)
+
     def in_sight(self, ground: np.ndarray) -> np.ndarray:
         """
         Which of these points were on the side of the Moon that was seen - those
         of the sky round it (see View.ground) among them.
         """
         distance = np.linalg.norm(self.eye)
-        on_globe = np.linalg.norm(ground, axis=1) < 1.0 + 1e-6
+        on_globe = np.linalg.norm(ground, axis=1) < HIGHEST_GROUND
         # The slack is half a degree at the limb, so that no gap opens between
         # it and the sky
         return ~on_globe | (ground @ (self.eye / distance) > 1.0 / distance - 0.01)
@@ -240,7 +292,7 @@ class PlacedPhoto:
         """Where in the photo these points of the Moon are, as an (n, 2) array."""
         return self.sight.on_plane(ground) @ self.framing[:, :2].T + self.framing[:, 2]
 
-    def over(self, view: View) -> np.ndarray:
+    def over(self, view: View, relief: Relief) -> np.ndarray:
         """
         The photo as the view sees it: an RGBA array of the view's size, clear
         where the photo shows nothing of what is there.
@@ -251,8 +303,16 @@ class PlacedPhoto:
         # the values it is given to be
         xs = (np.arange(columns) + 0.5) * view.width / columns - 0.5
         ys = (np.arange(rows) + 0.5) * view.height / rows - 0.5
-        ground = view.ground(np.stack(np.meshgrid(xs, ys), axis=-1).reshape(-1, 2))
+        pixels = np.stack(np.meshgrid(xs, ys), axis=-1).reshape(-1, 2)
+        ground = view.ground(pixels, None)
         at = self.pixels(ground)
+        # The heights are looked up only where the photo may be: over the whole
+        # Moon that is most of the work, and nearly all of it for nothing
+        margin = OVERLAY_MARGIN_KM * self.pixels_per_km
+        near = ((at > -margin) & (at < np.array(self.picture.shape[1::-1]) + margin)).all(axis=1)
+        if near.any():
+            ground[near] = view.ground(pixels[near], relief)
+            at[near] = self.pixels(ground[near])
         seen = self.sight.in_sight(ground)
 
         # A photo much finer than the view is shrunk first: picking single
@@ -320,7 +380,7 @@ def _counterparts(looks: np.ndarray, others: np.ndarray) -> np.ndarray:
 
 
 def register(picture: np.ndarray, rendered: np.ndarray, view: View,
-             sight: Sight) -> Optional[Registration]:
+             sight: Sight, relief: Relief) -> Optional[Registration]:
     """
     Find how a photo lies on the Moon by the details it shares with the
     rendered picture of a view, both RGB; None when too few of them agree.
@@ -344,7 +404,7 @@ def register(picture: np.ndarray, rendered: np.ndarray, view: View,
         pairs = _counterparts(photo_looks, view_looks)
         if len(pairs) < MATCH_MIN_AGREEING:
             continue
-        seen_at = sight.on_plane(view.ground(view_at[pairs[:, 1]]))
+        seen_at = sight.on_plane(view.ground(view_at[pairs[:, 1]], relief))
         found = _framing_of(seen_at, photo_at[pairs[:, 0]], view.km_per_pixel(), mirrored)
         if found is not None and (best is None or found[1] > best[1]):
             best = found
@@ -352,6 +412,74 @@ def register(picture: np.ndarray, rendered: np.ndarray, view: View,
         return None
     framing, agreeing, error_km = best
     return Registration(PlacedPhoto(picture, sight, framing), agreeing, error_km)
+
+
+def refine(photo: PlacedPhoto, relief: Relief, detail_km: float) -> Optional[Registration]:
+    """
+    Fit a photo closer that is roughly in its place, however it came there; None
+    when too few details agree for that.
+
+    The relief is drawn lit by the Sun of the photo's moment and framed as the
+    photo is so far, and the two are matched. So what is compared is alike in
+    scale and turn whatever view the photo was placed in. Without the colours of
+    the ground there is little to go by under a high Sun. detail_km is how fine
+    the relief is, there being no use in drawing it finer.
+    """
+    height, width = photo.picture.shape[:2]
+    shrink = min(1.0, REFINE_MAX_SIDE / max(height, width), 1.0 / (photo.pixels_per_km * detail_km))
+    size = max(2, round(width * shrink)), max(2, round(height * shrink))
+    scale = np.array([width / size[0], height / size[1]])
+    to_plane = cv2.invertAffineTransform(photo.framing)
+
+    def plane_at(pixels):
+        """Where on the plane the Moon is seen on these pixels of the drawing are."""
+        return ((pixels + 0.5) * scale - 0.5) @ to_plane[:, :2].T + to_plane[:, 2]
+
+    drawn = _relief_lit(plane_at, size, photo.sight, relief)
+    drawn_at, drawn_looks = _details(drawn)
+    photo_at, photo_looks = _details(cv2.resize(photo.picture, size, interpolation=cv2.INTER_AREA))
+    if min(len(drawn_at), len(photo_at)) < MATCH_MIN_AGREEING:
+        return None
+    pairs = _counterparts(photo_looks, drawn_looks)
+    if len(pairs) < MATCH_MIN_AGREEING:
+        return None
+    found = _framing_of(plane_at(drawn_at[pairs[:, 1]]), (photo_at[pairs[:, 0]] + 0.5) * scale - 0.5,
+                        1.0 / (photo.pixels_per_km * shrink), photo.mirrored)
+    if found is None:
+        return None
+    framing, agreeing, error_km = found
+
+    corners = np.array([[0, 0], [width, 0], [0, height], [width, height]], dtype=float)
+    moved = (corners @ to_plane[:, :2].T + to_plane[:, 2]) @ framing[:, :2].T + framing[:, 2] - corners
+    if np.linalg.norm(moved, axis=1).max() > REFINE_MAX_MOVE * max(height, width):
+        return None
+    return Registration(PlacedPhoto(photo.picture, photo.sight, framing), agreeing, error_km)
+
+
+def worth_refining(photo: PlacedPhoto, view: View, detail_km: float) -> bool:
+    """Whether a photo found in this view may be fitted closer by its relief."""
+    return view.km_per_pixel() > REFINE_COARSER_VIEW * max(1.0 / photo.pixels_per_km, detail_km)
+
+
+def _relief_lit(plane_at: Callable, size: tuple, sight: Sight, relief: Relief) -> np.ndarray:
+    """
+    The ground as sight has it, bright where it faces the Sun, as an RGB array
+    of this width and height; plane_at tells where on the plane a pixel is.
+    Shadows are not cast: it is matched as closely without them.
+    """
+    width, height = size
+    pixels = np.stack(np.meshgrid(np.arange(width), np.arange(height)), axis=-1)
+    ground, met = sight.ground(plane_at(pixels.reshape(-1, 2).astype(float)), relief)
+    ground = ground.reshape(height, width, 3)
+    facing = np.cross(np.gradient(ground, axis=1), np.gradient(ground, axis=0))
+    # Outwards, whichever way round the photo has the Moon
+    outwards = np.sign((facing * ground).sum(axis=2))
+    light = np.maximum(facing @ sight.sun * outwards, 0.0)
+    light /= np.maximum(np.linalg.norm(facing, axis=2), 1e-30)
+    light *= met.reshape(height, width)
+    full = float(np.percentile(light, 90)) or 1.0
+    grey = (np.clip(0.6 * light / full, 0.0, 1.0) ** (1 / 2.2) * 255.0).astype(np.uint8)
+    return cv2.cvtColor(grey, cv2.COLOR_GRAY2RGB)
 
 
 def _framing_of(plane: np.ndarray, pixels: np.ndarray, view_km: float,
