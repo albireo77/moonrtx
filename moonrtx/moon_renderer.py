@@ -52,6 +52,36 @@ from moonrtx.renderer_photo import PhotoMixin
 from moonrtx.renderer_topography import TopographyMixin
 from moonrtx.renderer_sunlight import SunlightMixin
 
+# Points the tone curve is given at: enough that the first few levels of the
+# screen, where the terminator fades out, have some of their own
+TONE_CURVE_POINTS = 16384
+
+
+def tone_curve(gamma: float) -> np.ndarray:
+    """
+    How bright the screen shows linear light, from none to full: at gamma 2.2
+    the sRGB curve, the one photographs are written with.
+
+    A bare power of 1/gamma, which PlotOptiX's Gamma stage has, rises endlessly
+    steep out of black. Ground under half a degree of Sun came out at a third of
+    the brightness it has under six degrees, where a photograph shows a seventh,
+    so the terminator ended in an edge rather than faded out. The sRGB curve
+    sets out as a straight line instead, and joins a power a little higher up;
+    from the middle greys on the two are the same. Other gammas have the same
+    straight start, joined where it runs smoothly into their own power.
+    """
+    light = np.linspace(0.0, 1.0, TONE_CURVE_POINTS)
+    offset = 0.055
+    power = gamma * 2.4 / 2.2
+    # Where the line ends, as shown on the screen. Near gamma 1 the whole curve
+    # is as good as straight, and there is nothing to join
+    joined = offset / (power - 1.0) if power > 1.0 else 1.0
+    if joined >= 1.0:
+        return (light ** (1.0 / gamma)).astype(np.float32)
+    line_end = ((joined + offset) / (1.0 + offset)) ** power
+    shown = (1.0 + offset) * light ** (1.0 / power) - offset
+    return np.where(light < line_end, light * joined / line_end, shown).astype(np.float32)
+
 
 class MoonRenderer(StatusMixin, FullScreenMixin, DialogsMixin, PlanningMixin,
                    LabelsMixin, PinsMixin, NavigationMixin, VideoMixin,
@@ -544,8 +574,16 @@ class MoonRenderer(StatusMixin, FullScreenMixin, DialogsMixin, PlanningMixin,
         if new_gamma == self.gamma:
             return
         self.gamma = new_gamma
-        self.rt.set_float("tonemap_gamma", self.gamma)
+        with self.rt._padlock:
+            self._set_tone_curve()
+        self.rt.refresh_scene()
         self._update_status_gamma()
+
+    def _set_tone_curve(self):
+        """Give the RgbCurve stage the curve of the gamma now in force."""
+        curve = tone_curve(self.gamma)
+        for channel in "rgb":
+            self.rt.set_texture_1d(f"tone_curve_{channel}", curve)
 
     def change_time_step(self, delta: int):
         """
@@ -873,8 +911,8 @@ class MoonRenderer(StatusMixin, FullScreenMixin, DialogsMixin, PlanningMixin,
         # what lets [ and ] keys reach exactly the picture starting at that value gives:
         # the textures below are decoded with SRGB_GAMMA, a property of the files.
         self.rt.set_float("tonemap_exposure", 0.9)
-        self.rt.set_float("tonemap_gamma", self.gamma)
-        self.rt.add_postproc("Gamma")
+        self._set_tone_curve()      # has to be there before the stage is added
+        self.rt.add_postproc("RgbCurve")
 
         # Background (stars). Loaded locally: uploaded to a GPU texture here and
         # released when this method returns (the host copy is ~760 MB)

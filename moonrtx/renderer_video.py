@@ -173,7 +173,7 @@ class VideoMixin:
         self.rt.set_texture_2d(self.VIDEO_OVERLAY_TEXTURE, buf,
                                filter_mode="Nearest", refresh=False)
         if not self._video_overlay_ready:
-            # Added after init_renderer's Gamma stage, so the text is
+            # Added after init_renderer's tone curve, so the text is
             # composited onto the tone-mapped image and keeps exactly the
             # colors set above
             self.rt.add_postproc("Overlay")
