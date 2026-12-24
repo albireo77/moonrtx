@@ -24,6 +24,13 @@ def timezone_name(dt_local) -> str:
     return getattr(tz, "key", None) or dt_local.strftime("%Z") or str(tz)
 
 
+def time_with_offset(dt_local) -> str:
+    """A moment as it is shown wherever it stands alone: with its offset from UTC."""
+    offset = dt_local.strftime('%z')
+    offset_fmt = f"{offset[:3]}:{offset[3:]}" if offset else ""
+    return f"{dt_local.strftime('%Y-%m-%d %H:%M:%S')}{offset_fmt}"
+
+
 class StatusMixin:
     """Mixin providing status bar and info panel methods for MoonRenderer."""
 
@@ -183,10 +190,8 @@ class StatusMixin:
 
     def _update_status_time(self):
         if self._status_time_var and self.dt_local:
-            offset = self.dt_local.strftime('%z')
-            offset_fmt = f"{offset[:3]}:{offset[3:]}" if offset else ""
             self._status_time_var.set(
-                f"{self.dt_local.strftime('%Y-%m-%d %H:%M:%S')}{offset_fmt} (step {self.time_step_minutes} min)")
+                f"{time_with_offset(self.dt_local)} (step {self.time_step_minutes} min)")
 
     def _update_info_moon(self):
         """Update the info panel with current Moon ephemeris data."""

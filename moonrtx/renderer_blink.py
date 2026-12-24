@@ -22,6 +22,7 @@ drawn as the view of the moment sees it, and a tap keeps nothing.
 """
 
 from moonrtx.renderer_overlay import CanvasOverlayMixin
+from moonrtx.renderer_status import time_with_offset
 
 
 class BlinkMixin:
@@ -102,8 +103,7 @@ class BlinkMixin:
 
     def _blink_label(self) -> str:
         when = self._blink_time
-        return "Kept picture" if when is None else \
-            f"Kept picture: {when.strftime('%Y-%m-%d %H:%M:%S')}"
+        return "Kept picture" if when is None else f"Kept picture: {time_with_offset(when)}"
 
     def blink_release(self):
         """

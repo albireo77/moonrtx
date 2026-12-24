@@ -29,7 +29,7 @@ from moonrtx import astro
 from moonrtx.moon_photo import (HAND_MIN_POINTS, PlacedPhoto, Sight, View, photo_time,
                                 place_by_hand, read_photo, refine, register, worth_refining)
 from moonrtx.renderer_overlay import CanvasOverlayMixin
-from moonrtx.renderer_status import timezone_name
+from moonrtx.renderer_status import time_with_offset, timezone_name
 
 
 class PhotoMixin:
@@ -134,12 +134,17 @@ class PhotoMixin:
         return self._photo_shown[1]
 
     def photo_label(self) -> str:
-        """What is written over the photo while it is shown."""
+        """
+        What is written over the photo while it is shown: its name, and when it
+        was taken, on the clock that was typed in on (see _photo_moment).
+        """
         name = self._photo_name
         if len(name) > self.PHOTO_LABEL_CHARS:
             name = name[:self.PHOTO_LABEL_CHARS - 3] + "..."
-        when = self.in_observer_clock(self._photo_placed_at)
-        return f"Photo: {name}  {when.strftime(self.PHOTO_TIME_FORMAT)}"
+        when = self._photo_placed_at
+        taken = f"{when.strftime(self.PHOTO_TIME_FORMAT)} {self.PHOTO_UNIVERSAL}" \
+            if when.tzinfo is timezone.utc else time_with_offset(when)
+        return f"Photo: {name}  {taken}"
 
     # ---- choosing the photo and its moment ----
 
