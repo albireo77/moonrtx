@@ -39,6 +39,29 @@ def lommel_seeliger_share(phase_deg: float) -> float:
     return min(1.0, max(0.0, 1.0 - 0.019 * a + 2.42e-4 * a ** 2 - 1.46e-6 * a ** 3))
 
 
+# The smallest Sun near full Moon, as a share of the real one's radius, and the
+# phase angles it is so small up to and the real one again from: in settled
+# pictures, and in the quick ones of a held key
+SMALL_SUN = 0.25
+SMALL_SUN_SETTLED = (8.0, 20.0)
+SMALL_SUN_QUICK = (30.0, 60.0)
+
+
+def sun_share(phase_deg: float, quick: bool) -> float:
+    """
+    The radius of the Sun to light the Moon with, as a share of the real one.
+
+    Each ray sent to a random point of the Sun crosses the square at another
+    place, and where the pattern is steep, towards the edge of a full Moon,
+    brings back another light: grain, three times as strong there as without
+    the square. The smaller the Sun, the less of it. What a small Sun gets wrong
+    is the soft edge of shadows, of which a full Moon has next to none to see.
+    """
+    small, real = SMALL_SUN_QUICK if quick else SMALL_SUN_SETTLED
+    way = min(1.0, max(0.0, (round(phase_deg) - small) / (real - small)))
+    return SMALL_SUN + (1.0 - SMALL_SUN) * way
+
+
 # Below this much of cos(Sun's zenith angle) + cos(Earth's) the light is raised
 # no further. The law asks for ever more towards the very edge, on ground as
 # smooth as a ball; the map's relief turns some of it to the Sun there already,
@@ -136,7 +159,7 @@ class SunlightMixin:
                          u=[self.SUN_SCREEN_PARKED, 0.0, 0.0], v=[0.0, 0.0, self.SUN_SCREEN_PARKED],
                          c=[1.0, 1.0, 1.0])
 
-    def _place_sun_screen(self, point_sun: bool):
+    def _place_sun_screen(self, share: float):
         """
         Stand the square across the light as it falls now, and paint it for the
         phase. It can only take light away, so the light is raised by the most
@@ -145,8 +168,9 @@ class SunlightMixin:
 
         Parameters
         ----------
-        point_sun : bool
-            The light is a point, as in an eclipse, and is not spread
+        share : float
+            The light's radius as a share of the real Sun's; 0 for a point, as
+            in an eclipse, whose light is not spread
         """
         phase = int(round(self.moon_ephem.phase_angle))
         if lommel_seeliger_share(phase) <= 0.0:
@@ -159,7 +183,7 @@ class SunlightMixin:
 
         # From a place on the Moon the Sun's radius, brought down to the square
         out = self.SUN_SCREEN_DISTANCE / self.SUN_LIGHT_DISTANCE
-        spread = 0.0 if point_sun else round(self.SUN_RADIUS * out / self.reference_radius, 4)
+        spread = round(self.SUN_RADIUS * share * out / self.reference_radius, 4)
         if self._sun_screen_drawn != (phase, spread):
             pattern = screen_pattern(phase, spread)
             self._sun_screen_boost = float(pattern.max())

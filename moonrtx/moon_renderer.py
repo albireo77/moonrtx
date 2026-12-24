@@ -50,7 +50,7 @@ from moonrtx.renderer_panel_handles import PanelHandlesMixin
 from moonrtx.renderer_blink import BlinkMixin
 from moonrtx.renderer_photo import PhotoMixin
 from moonrtx.renderer_topography import TopographyMixin
-from moonrtx.renderer_sunlight import SunlightMixin
+from moonrtx.renderer_sunlight import SunlightMixin, sun_share
 
 # Points the tone curve is given at: enough that the first few levels of the
 # screen, where the terminator fades out, have some of their own
@@ -171,10 +171,14 @@ class MoonRenderer(StatusMixin, FullScreenMixin, DialogsMixin, PlanningMixin,
     # shadows 0.68 / 0.47 / 0.31 km short of exact geometry and no render-time
     # cost. 3e-5 stays clear of the ~1e-5 bisection precision floor, below
     # which PlotOptiX's infinite-loop guard cuts the search short.
+    # So close to the terrain, one shadow ray in 600 hits the ground it starts
+    # from. In a settled picture that is lost among the other frames, but in a
+    # quick one it is a black dot, so those start their rays a little higher.
     SCENE_EPSILON = 1.0e-4
     MARCHING_STEP = 1.0e-3
     PREVIEW_MARCHING_STEP = 5.0e-3
     MARCHING_STEP_EPS = 3.0e-5
+    PREVIEW_MARCHING_STEP_EPS = 3.0e-4
 
     # Visible Sun disk, decoupled from the light source (see calculate_sun_disk).
     # It sits closer than the light, but its material lets shadow rays pass
@@ -706,13 +710,18 @@ class MoonRenderer(StatusMixin, FullScreenMixin, DialogsMixin, PlanningMixin,
     def _set_preview(self, on: bool):
         """
         Change between quick pictures, of one frame and with a coarser look at
-        the terrain (see MARCHING_STEP), and settled ones.
+        the terrain (see MARCHING_STEP), and settled ones. Near full Moon the
+        light differs as well (see sun_share).
         """
         self._preview_active = on
         self.rt.set_param(max_accumulation_frames=self.PREVIEW_ACCUMULATION_FRAMES if on
                           else self.ACCUMULATION_FRAMES)
         self.rt.set_float("marching_step", self.PREVIEW_MARCHING_STEP if on
                           else self.MARCHING_STEP)
+        self.rt.set_float("marching_step_eps", self.PREVIEW_MARCHING_STEP_EPS if on
+                          else self.MARCHING_STEP_EPS)
+        with self.rt._padlock:
+            self._place_sunlight()
 
     def _end_interactive_preview(self):
         """Restore converged accumulation after the last interactive change."""
@@ -1271,6 +1280,26 @@ class MoonRenderer(StatusMixin, FullScreenMixin, DialogsMixin, PlanningMixin,
         self.rt.update_data(self.EARTH_SHADOW_NAME, pos=[corner.tolist()],
                             u=(2 * half * across).tolist(), v=(2 * half * up).tolist())
 
+    def _place_sunlight(self):
+        """
+        Put the light where the Sun is, and the square across it. The light's
+        radius follows the true size of the Sun seen from the Moon. Its color is
+        radiance, so illumination scales with that size squared, reproducing the
+        real annual 1/d^2 brightness variation.
+
+        In the Earth's shadow the light is a point instead (see SUN_POINT_RADIUS)
+        and near full Moon a smaller Sun (see sun_share), its radiance raised to
+        light the surface as brightly.
+        """
+        inside = self._earth_shadow is not None and self._earth_shadow["inside"]
+        share = sun_share(self.moon_ephem.phase_angle, self._preview_active)
+        self._place_sun_screen(0.0 if inside else share)
+        true_radius = float(self.SUN_LIGHT_DISTANCE * self.SUN_RADIUS_KM / self.moon_ephem.sun_distance)
+        radius = self.SUN_POINT_RADIUS if inside else true_radius * share
+        self._sun_light_boost = (true_radius / radius) ** 2
+        self.rt.update_light(self.LIGHT_NAME, pos=self.light_pos, radius=radius,
+                             color=self._sun_light_colour())
+
     def _redraw_earth_shadow(self) -> bool:
         """
         Draw the shadow into the square's texture if its shape has moved on
@@ -1376,17 +1405,7 @@ class MoonRenderer(StatusMixin, FullScreenMixin, DialogsMixin, PlanningMixin,
             self.rt.update_data(self.MOON_OBJECT_NAME, u=u_new, v=v_new)
             self.rt.update_data(self.SUN_DISK_NAME, pos=[sun_disk_pos], r=sun_disk_radius)
             self._place_earth_shadow(shadow)
-            self._place_sun_screen(point_sun=shadow["inside"])
-            # Light radius follows the true solar angular size seen from the Moon.
-            # Light color is radiance, so illumination scales with angular size
-            # squared, reproducing the real annual 1/d^2 brightness variation.
-            # In the Earth's shadow the light is a point instead, its radiance
-            # raised to light the surface as brightly (see SUN_POINT_RADIUS)
-            sun_light_radius = float(self.SUN_LIGHT_DISTANCE * self.SUN_RADIUS_KM / self.moon_ephem.sun_distance)
-            radius = self.SUN_POINT_RADIUS if shadow["inside"] else sun_light_radius
-            self._sun_light_boost = (sun_light_radius / radius) ** 2
-            self.rt.update_light(self.LIGHT_NAME, pos=self.light_pos, radius=radius,
-                                 color=self._sun_light_colour())
+            self._place_sunlight()
             self.update_overlays()
             # A video export burning the canvas overlays into its frames draws
             # them here, where the new time is in force and the cycle that
