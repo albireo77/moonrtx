@@ -116,7 +116,7 @@ This export uses PlotOptiX's hardware-accelerated NVENC encoder producing high q
 
 **Compare a photo with the render**  
 [![Photo](https://img.youtube.com/vi/dMyKONPysdc/maxresdefault.jpg)](https://www.youtube.com/watch?v=dMyKONPysdc)  
-A photo of the Moon (by james7ca@CloudyNights.com, used with permission, [The April 19 2026 Waxing Crescent Moon and Earthshine](https://www.cloudynights.com/forums/topic/998373-the-april-19-2026-waxing-crescent-moon-and-earthshine/)) laid over the render (Shift + Z). Once the photo is aligned with the terrain, holding Z key shows the photo in place of the render, so the shadows and the terminator can be compared at a glance.  
+A photo of the Moon (credits to james7ca@CloudyNights.com, [The April 19 2026 Waxing Crescent Moon and Earthshine](https://www.cloudynights.com/forums/topic/998373-the-april-19-2026-waxing-crescent-moon-and-earthshine/)) laid over the render (Shift + Z). Once the photo is aligned with the terrain, holding Z key shows the photo in place of the render, so the shadows and the terminator can be compared at a glance.  
 
 **Partial lunar eclipse on [2026-08-28](https://svs.gsfc.nasa.gov/5672)**  
 [![Partial Lunar Eclipse](https://img.youtube.com/vi/qPlL5eJ-Zec/maxresdefault.jpg)](https://www.youtube.com/watch?v=qPlL5eJ-Zec)  
