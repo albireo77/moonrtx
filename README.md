@@ -140,8 +140,10 @@ A photo of the Moon (credits to james7ca@CloudyNights.com, [The April 19 2026 Wa
 ![Alphonsus](images/alphonsus.jpg)
 **Rise and set window**
 ![Rise and set window](images/rise_and_set.jpg)
-**Observation Planner Graph window (blue line is near/far side boundary enabled by Y key)**
+**Observation Planner Graph window**
 ![Observation Planner](images/graph.jpg)
+Blue line is near/far side boundary enabled by Y key.  
+
 **Field of view frame**
 ![Theophilus](images/fov.jpg)
 
