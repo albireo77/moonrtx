@@ -873,13 +873,16 @@ def find_clair_obscur_events(start_local: datetime, days: int,
     Find upcoming clair-obscur events: the hours in which each pattern of
     CLAIR_OBSCUR_EVENTS stands, filtered to the ones the observer can actually
     see. These are timed by illumination alone, so a scan over Sun altitude at
-    the event's point finds them exactly, and they are short - typically four
-    to eight hours out of a lunation.
+    the event's point finds them, and they are short - typically two to
+    fifteen hours out of a lunation.
 
-    One vectorized Skyfield evaluation serves every event: the subsolar point
-    and the observer's Moon and Sun altitudes are computed once for the whole
-    range, and each event only costs a spherical-triangle evaluation on top of
-    that (see _body_altitude_at_feature).
+    One vectorized Skyfield evaluation serves the scan for every event: the
+    subsolar point and the observer's Moon and Sun altitudes are computed once
+    for the whole range, and each event only costs a spherical-triangle
+    evaluation on top of that (see _body_altitude_at_feature). The samples fall
+    on the clock-fixed grid (see _GRID_EPOCH), and the edges of what they catch
+    are then placed to the minute (see _window_edges), so the times listed do
+    not move with the minute the scan starts at.
 
     Parameters
     ----------
@@ -888,7 +891,8 @@ def find_clair_obscur_events(start_local: datetime, days: int,
     days : int
         Scan length in days (clamped to the bundled kernel range)
     step_minutes : int
-        Sample spacing; window edges are accurate to this resolution
+        Sample spacing for the scan itself; the times of an occurrence found
+        are placed to the minute afterwards, as in find_terminator_windows
     moon_alt_min : float or None
         Minimum Moon altitude at the observer site for an occurrence to count
         as visible. Occurrences with no visible part are dropped - at 0 as at
@@ -904,7 +908,7 @@ def find_clair_obscur_events(start_local: datetime, days: int,
         One dict per occurrence, in time order, with keys: "event" and
         "description" (from the catalogue), "lat" and "lon" (where to look),
         "start", "end" (UTC datetimes bounding the pattern), "peak" (UTC, the
-        sample where the illumination is closest to the middle of the event's
+        minute the illumination is closest to the middle of the event's
         window), "visible_start" and "visible_end" (the part of it with the
         Moon up, None when there is none), "peak_visible" (whether the Moon is
         up at "peak" itself), "sun_alt" (Sun altitude over the event at
@@ -913,17 +917,21 @@ def find_clair_obscur_events(start_local: datetime, days: int,
         "observer_sun_alt" (degrees there, not at "peak", so they describe the
         best moment to go out and never contradict moon_alt_min).
 
-        An occurrence caught on a single sample is left out, as in
-        find_terminator_windows.
+        An occurrence of no length is left out, as in find_terminator_windows,
+        and one under way as the span starts begins there.
     """
-    dts, t = _scan_times(start_local, days, step_minutes)
+    start_utc = _validate_supported_datetime(start_local)
+    span_end = min(start_utc + timedelta(days=days), SKYFIELD_MOON_FRAME_END_UTC)
+    grid_utc = _grid_start(start_utc, step_minutes)
+    dts, t = _scan_times(grid_utc, (span_end - grid_utc) / timedelta(days=1), step_minutes)
 
-    observer_at = _observer.at(t)
-    moon_alt = observer_at.observe(_moon).apparent().altaz(temperature_C="standard")[0]
-    sun_alt_obs = observer_at.observe(_sun).apparent().altaz(temperature_C="standard")[0]
-    moon_alt = moon_alt.degrees
-    sun_alt_obs = sun_alt_obs.degrees
+    def sky_at(t) -> tuple:
+        """Altitudes of the Moon and the Sun at the observer's site."""
+        observer_at = _observer.at(t)
+        return tuple(observer_at.observe(body).apparent().altaz(temperature_C="standard")[0].degrees
+                     for body in (_moon, _sun))
 
+    moon_alt, sun_alt_obs = sky_at(t)
     subsolar_lat, subsolar_lon = _sub_point(_sun, t, _moon.at(t))
 
     # What "visible" is measured against: the height asked for, or the horizon
@@ -934,23 +942,31 @@ def find_clair_obscur_events(start_local: datetime, days: int,
     occurrences = []
     for event in events:
         sun_alt = _body_altitude_at_feature(subsolar_lat, subsolar_lon, event.lat, event.lon)
+        rate = np.gradient(sun_alt)                 # degrees per step, at each sample
+
+        def lit(altitude):
+            return (altitude >= event.sun_alt_min) & (altitude <= event.sun_alt_max)
+
+        def pattern_probe(from_utc, to_utc):
+            times, t = _scan_times(from_utc, (to_utc - from_utc) / timedelta(days=1),
+                                   _EDGE_STEP_MINUTES)
+            return times, lit(_body_altitude_at_feature(
+                *_sub_point(_sun, t, _moon.at(t)), event.lat, event.lon))
+
+        def moon_probe(from_utc, to_utc):
+            times, t = _scan_times(from_utc, (to_utc - from_utc) / timedelta(days=1),
+                                   _EDGE_STEP_MINUTES)
+            return times, sky_at(t)[0] >= moon_alt_min
+
         # The Sun climbs over a given point for half a lunation and sinks for
         # the other half, so the same altitude window is met twice; only the
         # half this event belongs to counts
-        climbing = np.gradient(sun_alt) > 0
-        ok = (sun_alt >= event.sun_alt_min) & (sun_alt <= event.sun_alt_max) \
-            & (climbing == event.rising)
-        idx = np.flatnonzero(ok)
+        idx = np.flatnonzero(lit(sun_alt) & ((rate > 0) == event.rising))
         if idx.size == 0:
             continue
 
         middle = 0.5 * (event.sun_alt_min + event.sun_alt_max)
         for seg in _split_windows(idx):
-            start = dts[seg[0]]
-            end = dts[seg[-1]]
-            if not end > start:
-                continue
-            peak = seg[np.argmin(np.abs(sun_alt[seg] - middle))]
             # The illumination is reported at the peak, but the observer's sky
             # is reported where the Moon stands highest during the pattern:
             # that is the moment worth going out for, and it is the same test
@@ -959,7 +975,35 @@ def find_clair_obscur_events(start_local: datetime, days: int,
             visible = seg[moon_alt[seg] >= moon_alt_min]
             if not keep_all and visible.size == 0:
                 continue
-            highest = seg[np.argmax(moon_alt[seg])]
+            start, end = _window_edges(pattern_probe, dts, seg, span_end)
+            start = max(start, start_utc)
+            if not end > start:
+                continue
+
+            # The Sun climbs or sinks steadily over a step, so the moment it
+            # stands at the middle is found from the rate at the nearest sample
+            near = seg[np.argmin(np.abs(sun_alt[seg] - middle))]
+            shift = round(step_minutes * float(middle - sun_alt[near]) / float(rate[near]))
+            peak = min(max(dts[near] + timedelta(minutes=shift), start), end)
+
+            # The part with the Moon up, no longer than the pattern itself
+            visible_start = visible_end = None
+            if visible.size:
+                up_from, up_to = _window_edges(moon_probe, dts, visible, span_end)
+                if min(up_to, end) >= max(up_from, start):
+                    visible_start, visible_end = max(up_from, start), min(up_to, end)
+                elif not keep_all:          # it had set before the span began
+                    continue
+
+            # A Moon sinking or climbing throughout stands highest at an end of
+            # the pattern, which falls between samples, so both ends are asked
+            # along with the peak
+            at = [start, end, peak]
+            moon_there, sun_there = sky_at(_timescale.from_datetimes(at))
+            best = seg[np.argmax(moon_alt[seg])]
+            highest, moon_highest, sun_highest = max(
+                [(max(dts[best], start), moon_alt[best], sun_alt_obs[best])]
+                + list(zip(at[:2], moon_there, sun_there)), key=lambda sky: sky[1])
             occurrences.append({
                 "event": event.name,
                 "description": event.description,
@@ -967,14 +1011,15 @@ def find_clair_obscur_events(start_local: datetime, days: int,
                 "lon": event.lon,
                 "start": start,
                 "end": end,
-                "peak": dts[peak],
-                "highest": dts[highest],
-                "visible_start": dts[visible[0]] if visible.size else None,
-                "visible_end": dts[visible[-1]] if visible.size else None,
-                "peak_visible": bool(moon_alt[peak] >= moon_alt_min),
-                "sun_alt": float(sun_alt[peak]),
-                "moon_alt": float(moon_alt[highest]),
-                "observer_sun_alt": float(sun_alt_obs[highest]),
+                "peak": peak,
+                "highest": highest,
+                "visible_start": visible_start,
+                "visible_end": visible_end,
+                "peak_visible": bool(moon_there[2] >= moon_alt_min),
+                "sun_alt": float(sun_alt[near] + rate[near] * ((peak - dts[near])
+                                                               / timedelta(minutes=step_minutes))),
+                "moon_alt": float(moon_highest),
+                "observer_sun_alt": float(sun_highest),
             })
 
     occurrences.sort(key=lambda o: o["peak"])
