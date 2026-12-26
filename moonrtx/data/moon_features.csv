@@ -22,6 +22,7 @@ Mare Spumans:1.30:65.30:143.13:true:false:false:3690:en.wikipedia.org/wiki/Mare_
 Mare Undarum:7.49:68.66:244.84:true:false:false:3693:en.wikipedia.org/wiki/Mare_Undarum:IRREGULAR
 Mare Humboldtianum:56.92:81.54:230.78:true:false:false:3676:en.wikipedia.org/wiki/Mare_Humboldtianum:IRREGULAR
 Mare Cognitum:-10.53:-22.31:350.01:true:false:false:3670:en.wikipedia.org/wiki/Mare_Cognitum:IRREGULAR
+Mare Insularum:7.79:-30.64:511.93:true:false:false:3680:en.wikipedia.org/wiki/Mare_Insularum:IRREGULAR
 Oceanus Procellarum:20.67:-56.68:2592.24:true:false:false:4395:en.wikipedia.org/wiki/Oceanus_Procellarum:IRREGULAR
 Lacus Somniorum:37.56:30.80:424.76:false:false:false:3217:en.wikipedia.org/wiki/Lacus_Somniorum:IRREGULAR
 Lacus Mortis:45.13:27.32:158.78:false:false:false:3212:en.wikipedia.org/wiki/Lacus_Mortis:IRREGULAR
@@ -37,6 +38,10 @@ Lacus Spei:43.46:65.20:76.67:false:false:true:3218:en.wikipedia.org/wiki/Lacus_S
 Lacus Timoris:-39.42:-27.95:153.65:false:false:false:3220:en.wikipedia.org/wiki/Lacus_Timoris:IRREGULAR
 Lacus Excellentiae:-35.65:-43.58:197.74:false:false:false:3206:en.wikipedia.org/wiki/Lacus_Excellentiae:IRREGULAR
 Lacus Perseverantiae:7.84:61.93:70.64:false:false:true:3215:en.wikipedia.org/wiki/Lacus_Perseverantiae:IRREGULAR
+Lacus Aestatis:-14.83:-68.57:86.39:false:false:true:3202:en.wikipedia.org/wiki/Lacus_Aestatis:IRREGULAR
+Lacus Bonitatis:23.18:44.32:122.10:false:false:false:3204:en.wikipedia.org/wiki/Lacus_Bonitatis:IRREGULAR
+Lacus Felicitatis:18.52:5.36:98.48:false:false:true:3207:en.wikipedia.org/wiki/Lacus_Felicitatis:IRREGULAR
+Lacus Tenebrarum:-86.71:-87.67:85.00:false:false:true:16415:en.wikipedia.org/wiki/Lacus_Tenebrarum:IRREGULAR
 Palus Putredinis:27.36:0.00:180.45:false:false:false:4566:en.wikipedia.org/wiki/Palus_Putredinis:IRREGULAR
 Palus Somni:13.69:44.72:163.45:false:false:false:4567:en.wikipedia.org/wiki/Palus_Somni:IRREGULAR
 Palus Epidemiarum:-32.00:-27.54:300.38:false:false:false:4565:en.wikipedia.org/wiki/Palus_Epidemiarum:IRREGULAR
@@ -51,6 +56,7 @@ Sinus Honoris:11.72:17.87:111.61:false:false:true:5564:en.wikipedia.org/wiki/Sin
 Sinus Amoris:19.92:37.29:189.10:false:false:true:5559:en.wikipedia.org/wiki/Sinus_Amoris:IRREGULAR
 Sinus Asperitatis:-5.41:27.49:219.14:false:false:true:5561:en.wikipedia.org/wiki/Sinus_Asperitatis:IRREGULAR
 Sinus Fidei:17.99:2.04:70.70:false:false:true:5563:en.wikipedia.org/wiki/Sinus_Fidei:IRREGULAR
+Sinus Viscositatis:35.25:-40.99:68.00:false:false:true:16118:en.wikipedia.org/wiki/Sinus_Viscositatis:IRREGULAR
 
 # === MAJOR IMPACT CRATERS ===
 Tycho:-43.30:-11.22:85.29:false:false:true:6163:en.wikipedia.org/wiki/Tycho_(lunar_crater)
@@ -651,6 +657,8 @@ Montes Harbinger:26.89:-41.29:92.70:false:false:true:4010:en.wikipedia.org/wiki/
 Montes Agricola:29.06:-54.07:159.76:true:false:false:4002:en.wikipedia.org/wiki/Montes_Agricola:IRREGULAR
 Montes Cordillera:-19.44:-94.93:963.50:false:false:true:4008:en.wikipedia.org/wiki/Montes_Cordillera:IRREGULAR
 Montes Rook:-19.49:-94.95:682.27:false:false:true:4015:en.wikipedia.org/wiki/Montes_Rook:IRREGULAR
+Montes Archimedes:25.39:-5.25:146.54:false:false:true:4005:en.wikipedia.org/wiki/Montes_Archimedes:IRREGULAR
+Montes Secchi:2.72:43.17:52.47:false:false:true:4016:en.wikipedia.org/wiki/Montes_Secchi:IRREGULAR
 Mons Piton:40.72:-0.92:22.50:false:false:true:3993:en.wikipedia.org/wiki/Mons_Piton:IRREGULAR
 Mons Pico:45.82:-8.87:24.42:false:false:true:3992:en.wikipedia.org/wiki/Mons_Pico:IRREGULAR
 Mons Gruithuisen Gamma:36.56:-40.72:19.65:false:false:true:3982:en.wikipedia.org/wiki/Mons_Gruithuisen_Gamma:IRREGULAR
@@ -662,6 +670,19 @@ Mons Maraldi:20.34:35.50:15.90:false:false:true:3989:en.wikipedia.org/wiki/Mons_
 Mons Argaeus:19.33:29.01:61.48:false:false:true:3974:en.wikipedia.org/wiki/Mons_Argaeus:IRREGULAR
 Mons Esam:14.61:35.71:7.92:false:false:true:3979:en.wikipedia.org/wiki/Mons_Esam:IRREGULAR
 Mons Usov:11.91:63.26:13.23:false:false:true:3995:en.wikipedia.org/wiki/Mons_Usov:IRREGULAR
+Mons Agnes:18.66:5.33:0.10:false:false:true:3970:en.wikipedia.org/wiki/Mons_Agnes:IRREGULAR
+Mons Amundsen:-82.57:75.71:38.00:false:false:true:16397::IRREGULAR
+Mons Cabeus:-83.67:-36.16:43.00:false:false:true:16396::IRREGULAR
+Mons Delisle:29.42:-35.79:32.42:false:false:true:3976:en.wikipedia.org/wiki/Mons_Delisle:IRREGULAR
+Mons Heng:42.56:-52.12:10.60:false:false:true:15989::IRREGULAR
+Mons Herodotus:27.50:-52.94:6.77:false:false:true:3986:en.wikipedia.org/wiki/Mons_Herodotus:IRREGULAR
+Mons Hua:45.71:-52.26:65.00:false:false:true:15988::IRREGULAR
+Mons Huygens:19.92:-2.86:41.97:false:false:true:3987:en.wikipedia.org/wiki/Mons_Huygens:IRREGULAR
+Mons Latreille:18.47:61.92:6.40:false:false:true:15996:en.wikipedia.org/wiki/Mons_Latreille:IRREGULAR
+Mons Malapert:-85.98:-1.67:67.00:false:false:true:16338::IRREGULAR
+Mons Moro:-11.84:-19.84:13.68:false:false:true:3990:en.wikipedia.org/wiki/Mons_Moro:IRREGULAR
+Mons Mouton:-84.60:31.00:130.00:false:false:true:16070:en.wikipedia.org/wiki/Mons_Mouton:IRREGULAR
+Mons Vitruvius:19.33:30.74:44.28:false:false:true:3997:en.wikipedia.org/wiki/Mons_Vitruvius:IRREGULAR
 
 # === RILLES AND VALLEYS ===
 Vallis Schröteri:26.16:-51.58:185.32:false:false:true:6300:en.wikipedia.org/wiki/Schroter%27s_Valley:LINEAR
@@ -700,13 +721,94 @@ Rimae Gerard:45.54:-84.36:110.00:false:false:true:5108::LINEAR
 Rima Marius:16.37:-49.54:283.54:false:false:true:5072::LINEAR
 Rimae Aristarchus:27.52:-47.25:175.00:false:false:true:5094:en.wikipedia.org/wiki/Rimae_Aristarchus:LINEAR
 Rimae Prinz:27.05:-43.51:10.95:false:false:true:5134::LINEAR
+Rima Agatharchides:-20.38:-28.56:54.25:false:false:false:5037::LINEAR
+Rima Agricola:29.25:-53.42:125.08:false:false:true:5038::LINEAR
+Rima Archytas:53.63:3.00:90.18:false:false:true:5039::LINEAR
+Rima Artsimovich:26.66:-38.65:68.06:false:false:true:5041::LINEAR
+Rima Billy:-14.74:-48.04:69.82:false:false:true:5042::LINEAR
+Rima Birt:-21.40:-9.28:54.18:false:false:true:5043::LINEAR
+Rima Bradley:24.17:-0.60:133.76:false:false:true:5044::LINEAR
+Rima Brayley:22.30:-36.35:327.26:false:false:true:5045:en.wikipedia.org/wiki/Rima_Brayley:LINEAR
+Rima Cardanus:11.32:-71.14:221.93:false:false:true:5047::LINEAR
+Rima Carmen:19.95:29.30:15.02:false:false:true:5048::LINEAR
+Rima Cleomedes:27.98:56.51:45.54:false:false:true:5050::LINEAR
+Rima Cleopatra:30.03:-53.80:14.66:false:false:true:5051::LINEAR
+Rima Conon:18.69:1.85:37.32:false:false:true:5052::LINEAR
+Rima Dawes:17.58:26.63:15.00:false:false:true:5053::LINEAR
+Rima Delisle:30.87:-32.35:57.60:false:false:true:5054::LINEAR
+Rima Diophantus:28.70:-33.67:201.50:false:false:true:5055::LINEAR
+Rima Draper:17.37:-25.37:244.16:false:false:true:5056::LINEAR
+Rima Euler:21.08:-30.31:104.97:false:false:true:5057::LINEAR
+Rima Flammarion:-2.38:-4.67:49.75:false:false:true:5058::LINEAR
+Rima Furnerius:-35.30:61.17:65.85:false:false:false:5059::LINEAR
+Rima G. Bond:32.86:35.25:166.85:false:false:true:5060::LINEAR
+Rima Galilaei:12.91:-59.20:185.88:false:false:true:5061::LINEAR
+Rima Gay-Lussac:13.18:-22.33:40.04:false:false:true:5062::LINEAR
+Rima Gärtner:58.84:35.77:42.73:false:false:false:5063::LINEAR
+Rima Hansteen:-12.09:-52.99:30.89:false:false:true:5065::LINEAR
+Rima Hesiodus:-30.54:-21.85:251.46:false:false:true:5066::LINEAR
+Rima Jansen:14.50:29.51:45.12:false:false:true:5068::LINEAR
+Rima Krieger:29.29:-46.26:22.62:false:false:true:5069::LINEAR
+Rima Louville:47.61:-51.54:86.00:false:false:true:16006::LINEAR
+Rima Mairan:38.28:-46.83:120.51:false:false:true:5070::LINEAR
+Rima Marcello:18.59:27.74:3.95:false:false:true:5071::LINEAR
+Rima Messier:-0.76:44.55:74.22:false:false:true:5073::LINEAR
+Rima Milichius:8.03:-32.87:140.72:false:false:true:5074::LINEAR
+Rima Oppolzer:-1.53:1.28:94.20:false:false:true:5075::LINEAR
+Rima Reiko:18.55:27.71:4.29:false:false:true:5076::LINEAR
+Rima Rudolf:19.71:29.62:8.29:false:false:true:5077::LINEAR
+Rima Réaumur:-2.84:2.47:30.66:false:false:true:5078::LINEAR
+Rima Schröter:1.28:-6.25:27.25:false:false:true:5079::LINEAR
+Rima Sharp:46.02:-50.36:276.67:false:false:true:5080:en.wikipedia.org/wiki/Rima_Sharp:LINEAR
+Rima Sheepshanks:58.28:23.69:157.49:false:false:true:5081::LINEAR
+Rima Suess:6.62:-47.14:156.39:false:false:true:5083::LINEAR
+Rima Sung-Mei:24.59:11.28:3.88:false:false:false:5084::LINEAR
+Rima T. Mayer:13.26:-31.37:67.81:false:false:true:5085::LINEAR
+Rima Vladimir:25.20:-0.75:10.50:false:false:true:5086::LINEAR
+Rima Wan-Yu:19.98:-31.43:13.72:false:false:true:5087::LINEAR
+Rima Yangel':16.62:4.79:30.39:false:false:true:5088::LINEAR
+Rima Zahia:25.02:-30.46:15.24:false:false:true:5089:en.wikipedia.org/wiki/Rima_Zahia:LINEAR
+Rimae Alphonsus:-13.40:-1.94:87.00:false:false:false:5091::LINEAR
+Rimae Apollonius:4.39:54.33:89.64:false:false:true:5092::LINEAR
+Rimae Archimedes:26.34:-4.53:215.00:false:false:true:5093::LINEAR
+Rimae Arzachel:-18.31:-1.38:57.00:false:false:false:5095::LINEAR
+Rimae Atlas:46.82:44.42:46.80:false:false:false:5096:en.wikipedia.org/wiki/Rimae_Atlas:LINEAR
+Rimae Bode:9.54:-3.22:233.00:false:false:true:5097::LINEAR
+Rimae Boscovich:9.87:11.27:32.00:false:false:false:5098::LINEAR
+Rimae Bürg:44.70:25.27:98.00:false:false:true:5099::LINEAR
+Rimae Daniell:37.53:24.33:140.25:false:false:true:5101::LINEAR
+Rimae Doppelmayer:-26.23:-44.53:7.80:false:false:true:5104::LINEAR
+Rimae Gassendi:-17.47:-39.87:70.00:false:false:false:5107::LINEAR
+Rimae Herigonius:-13.92:-36.75:180.00:false:false:true:5112::LINEAR
+Rimae Hevelius:0.81:-66.38:180.00:false:false:true:5113::LINEAR
+Rimae Janssen:-45.80:39.26:120.00:false:false:false:5116::LINEAR
+Rimae Kopff:-14.68:-88.10:250.00:false:false:true:5117::LINEAR
+Rimae Maestlin:2.88:-40.48:71.00:false:false:true:5121::LINEAR
+Rimae Maupertuis:51.24:-22.82:50.00:false:false:true:5122::LINEAR
+Rimae Menelaus:17.10:17.77:87.00:false:false:true:5123::LINEAR
+Rimae Opelt:-13.64:-18.14:55.00:false:false:true:5125::LINEAR
+Rimae Palmieri:-27.83:-47.17:27.13:false:false:true:5126::LINEAR
+Rimae Pitatus:-29.84:-13.62:90.00:false:false:false:5130::LINEAR
+Rimae Plato:50.88:-3.02:180.00:false:false:true:5131::LINEAR
+Rimae Repsold:50.74:-80.46:152.05:false:false:true:5136::LINEAR
+Rimae Ritter:3.50:17.97:75.00:false:false:true:5138::LINEAR
+Rimae Taruntius:5.83:46.83:35.00:false:false:false:5144::LINEAR
+Rimae Vasco da Gama:11.55:-84.03:10.39:false:false:true:5147::LINEAR
+Rimae Zupus:-15.46:-53.76:130.00:false:false:true:5148::LINEAR
+Rimae de Gasparis:-24.99:-50.30:46.65:false:false:true:5103::LINEAR
 Vallis Rheita:-42.51:51.65:509.07:true:false:false:6298:en.wikipedia.org/wiki/Vallis_Rheita:LINEAR
 Vallis Snellius:-30.93:57.84:640.00:true:false:false:6301:en.wikipedia.org/wiki/Vallis_Snellius:LINEAR
 Vallis Palitzsch:-26.16:64.64:110.50:false:false:true:6296:en.wikipedia.org/wiki/Vallis_Palitzsch:LINEAR
 Vallis Bouvard:-38.45:-82.32:287.92:false:false:true:6293:en.wikipedia.org/wiki/Vallis_Bouvard:LINEAR
+Vallis Baade:-45.55:-77.23:206.79:false:false:true:6291:en.wikipedia.org/wiki/Vallis_Baade:LINEAR
+Vallis Bohr:10.25:-88.86:95.32:false:false:true:6292:en.wikipedia.org/wiki/Vallis_Bohr:LINEAR
+Vallis Capella:-7.39:35.04:106.28:false:false:true:6294::LINEAR
+Vallis Christel:24.54:11.08:2.10:false:false:true:1200::LINEAR
+Vallis Inghirami:-43.95:-72.59:145.08:false:false:true:6295:en.wikipedia.org/wiki/Vallis_Inghirami:LINEAR
+Vallis Krishna:24.50:11.26:2.90:false:false:true:3121::LINEAR
 
 # === LANDING SITES ===
-Apollo 11 Landing:-0.67:23.47:0.1:false:true:true::en.wikipedia.org/wiki/Apollo_11
+Apollo 11 Landing:0.67:23.47:0.1:false:true:true::en.wikipedia.org/wiki/Apollo_11
 Apollo 12 Landing:-3.01239:-23.42157:0.1:false:true:true::en.wikipedia.org/wiki/Apollo_12
 Apollo 14 Landing:-3.64:-17.47:0.1:false:true:true::en.wikipedia.org/wiki/Apollo_14
 Apollo 15 Landing:26.13:3.63:0.1:false:true:true::en.wikipedia.org/wiki/Apollo_15
@@ -714,9 +816,9 @@ Apollo 16 Landing:-8.97:15.50:0.1:false:true:true::en.wikipedia.org/wiki/Apollo_
 Apollo 17 Landing:20.19:30.77:0.1:false:true:true::en.wikipedia.org/wiki/Apollo_17
 Luna 2 Impact:29.1:-0.0:0.1:false:true:true::en.wikipedia.org/wiki/Luna_2
 Luna 9 Landing:7.13:-64.37:0.1:false:true:true::en.wikipedia.org/wiki/Luna_9
-Luna 16 Landing:-0.68:56.30:0.1:false:true:true::en.wikipedia.org/wiki/Luna_16
+Luna 16 Landing:-0.51:56.36:0.1:false:true:true::en.wikipedia.org/wiki/Luna_16
 Luna 17 Landing:38.28:-35.00:0.1:false:true:true::en.wikipedia.org/wiki/Luna_17
-Luna 20 Landing:3.53:56.55:0.1:false:true:true::en.wikipedia.org/wiki/Luna_20
+Luna 20 Landing:3.79:56.62:0.1:false:true:true::en.wikipedia.org/wiki/Luna_20
 Luna 21 Landing:25.85:30.45:0.1:false:true:true::en.wikipedia.org/wiki/Luna_21
 Luna 24 Landing:12.75:62.20:0.1:false:true:true::en.wikipedia.org/wiki/Luna_24
 Surveyor 1 Landing:-2.47:-43.34:0.1:false:true:true::en.wikipedia.org/wiki/Surveyor_1
@@ -729,11 +831,15 @@ Chang'e 4 Landing:-45.46:177.60:0.1:false:true:true::en.wikipedia.org/wiki/Chang
 Chang'e 5 Landing:43.06:-51.92:0.1:false:true:true::en.wikipedia.org/wiki/Chang%27e_5
 Chandrayaan-3 Landing:-69.37:32.35:0.1:false:true:true::en.wikipedia.org/wiki/Chandrayaan-3
 SLIM Landing:-13.32:25.25:0.1:false:true:true::en.wikipedia.org/wiki/Smart_Lander_for_Investigating_Moon
+Statio Shiv Shakti:-69.37:32.32:0.10:false:false:true:16272:en.wikipedia.org/wiki/Statio_Shiv_Shakti
+Statio Tianchuan:43.06:-51.92:0.10:false:false:true:15994:en.wikipedia.org/wiki/Chang%27e_5
+Statio Tranquillitatis:0.67:23.47:0.10:false:false:true:5684:en.wikipedia.org/wiki/Tranquility_Base
 
 # === ADDITIONAL NOTABLE FEATURES ===
 Ina:18.66:5.30:2.98:false:false:true:2680
 Reiner Gamma:7.39:-58.96:73.44:false:false:true:4987:en.wikipedia.org/wiki/Reiner_Gamma:IRREGULAR
 Marius Hills:13.4:-55.4:225.0:true:false:false::en.wikipedia.org/wiki/Marius_Hills:IRREGULAR
+Planitia Descensus:7.18:-64.15:0.10:false:false:true:4750:en.wikipedia.org/wiki/Planitia_Descensus:IRREGULAR
 Promontorium Heraclides:40.60:-34.10:50.00:false:false:true:4843::IRREGULAR
 Promontorium Laplace:46.84:-25.51:50.00:false:false:true:4845::IRREGULAR
 Promontorium Agarum:13.87:65.73:62.46:false:false:true:4838::IRREGULAR
@@ -741,6 +847,8 @@ Promontorium Archerusia:16.80:21.94:11.21:false:false:true:4840::IRREGULAR
 Promontorium Taenarium:-18.63:-7.34:70.00:false:false:true:4846:en.wikipedia.org/wiki/Promontorium_Taenarium:IRREGULAR
 Promontorium Kelvin:-26.95:-33.45:45.01:false:false:true:4844:en.wikipedia.org/wiki/Promontorium_Kelvin:IRREGULAR
 Promontorium Fresnel:28.63:4.75:20.00:false:false:true:4842:en.wikipedia.org/wiki/Promontorium_Fresnel:IRREGULAR
+Promontorium Agassiz:42.40:1.77:18.84:false:false:true:4839:en.wikipedia.org/wiki/Promontorium_Agassiz:IRREGULAR
+Promontorium Deville:43.31:1.14:16.56:false:false:true:4841:en.wikipedia.org/wiki/Promontorium_Deville:IRREGULAR
 Dorsum Nicol:18.32:22.66:43.74:false:false:true:1617:en.wikipedia.org/wiki/Dorsum_Nicol:LINEAR
 Dorsum Buckland:19.43:14.30:369.13:false:false:true:1608:en.wikipedia.org/wiki/Dorsum_Buckland:LINEAR
 Dorsum Guettard:-9.92:-18.26:40.46:false:false:true:1614:en.wikipedia.org/wiki/Dorsum_Guettard:LINEAR
@@ -757,6 +865,29 @@ Dorsum Termier:11.63:57.15:89.65:false:false:true:1622:en.wikipedia.org/wiki/Dor
 Dorsum Scilla:32.34:-60.00:107.52:false:false:true:1621:en.wikipedia.org/wiki/Dorsum_Scilla:LINEAR
 Dorsum Niggli:29.01:-52.28:47.75:false:false:true:1618:en.wikipedia.org/wiki/Dorsum_Niggli:LINEAR
 Dorsum Cloos:1.15:90.41:103.09:false:false:true:1610:en.wikipedia.org/wiki/Dorsum_Cloos:LINEAR
+Dorsa Aldrovandi:23.61:28.65:126.81:false:false:true:1585:en.wikipedia.org/wiki/Dorsa_Aldrovandi:LINEAR
+Dorsa Andrusov:-1.56:56.77:80.98:false:false:true:1586:en.wikipedia.org/wiki/Dorsa_Andrusov:LINEAR
+Dorsa Argand:28.29:-40.34:91.94:false:false:true:1587:en.wikipedia.org/wiki/Dorsa_Argand:LINEAR
+Dorsa Barlow:14.04:30.57:112.57:false:false:true:1589:en.wikipedia.org/wiki/Dorsa_Barlow:LINEAR
+Dorsa Burnet:26.18:-56.78:194.99:false:false:true:1591:en.wikipedia.org/wiki/Dorsa_Burnet:LINEAR
+Dorsa Cato:0.21:47.70:128.64:false:false:true:1592:en.wikipedia.org/wiki/Dorsa_Cato:LINEAR
+Dorsa Dana:2.26:89.60:82.31:false:false:true:1593:en.wikipedia.org/wiki/Dorsa_Dana:LINEAR
+Dorsa Ewing:-11.06:-38.31:261.57:false:false:true:1594:en.wikipedia.org/wiki/Dorsa_Ewing:LINEAR
+Dorsa Geikie:-4.21:52.83:218.35:false:false:true:1595:en.wikipedia.org/wiki/Dorsa_Geikie:LINEAR
+Dorsa Harker:13.79:63.65:213.14:false:false:true:1596:en.wikipedia.org/wiki/Dorsa_Harker:LINEAR
+Dorsa Lister:19.76:23.52:180.09:false:false:true:1597:en.wikipedia.org/wiki/Dorsa_Lister:LINEAR
+Dorsa Mawson:-7.77:52.48:142.71:false:false:true:1598:en.wikipedia.org/wiki/Dorsa_Mawson:LINEAR
+Dorsa Rubey:-9.88:-42.36:100.64:false:false:false:1599:en.wikipedia.org/wiki/Dorsa_Rubey:LINEAR
+Dorsa Smirnov:26.41:25.53:221.78:false:false:true:1600:en.wikipedia.org/wiki/Dorsa_Smirnov:LINEAR
+Dorsa Sorby:18.65:13.70:76.03:false:false:true:1601:en.wikipedia.org/wiki/Dorsa_Sorby:LINEAR
+Dorsa Stille:26.91:-18.85:66.32:false:false:true:1602:en.wikipedia.org/wiki/Dorsa_Stille:LINEAR
+Dorsa Tetyaev:20.03:64.06:187.53:false:false:true:1603:en.wikipedia.org/wiki/Dorsa_Tetyaev:LINEAR
+Dorsa Whiston:29.77:-56.96:138.93:false:false:true:1604:en.wikipedia.org/wiki/Dorsa_Whiston:LINEAR
+Dorsum Arduino:24.77:-36.27:99.73:false:false:true:1605:en.wikipedia.org/wiki/Dorsum_Arduino:LINEAR
+Dorsum Higazy:27.93:-17.47:63.10:false:false:true:1616:en.wikipedia.org/wiki/Dorsum_Higazy:LINEAR
+Dorsum Oppel:19.31:52.09:297.62:false:false:true:1619:en.wikipedia.org/wiki/Dorsum_Oppel:LINEAR
+Dorsum Von Cotta:23.60:11.95:183.06:false:false:true:1624:en.wikipedia.org/wiki/Dorsum_Von_Cotta:LINEAR
+Dorsum Zirkel:29.55:-24.82:195.22:false:false:true:1625:en.wikipedia.org/wiki/Dorsum_Zirkel:LINEAR
 Catena Davy:-10.98:-6.27:52.34:false:false:true:1058::LINEAR
 Catena Abulfeda:-16.59:16.70:209.97:false:false:true:1055:en.wikipedia.org/wiki/Catena_Abulfeda:LINEAR
 Catena Humboldt:-21.98:84.70:162.29:false:false:true:1061::LINEAR
@@ -767,6 +898,10 @@ Catena Leuschner:4.7:-110.1:4.6:false:false:true:::LINEAR
 Catena Gregory:-0.59:129.80:148.16:false:false:true:1060::LINEAR
 Catena Sylvester:79.99:-83.12:139.00:false:false:true:1071::LINEAR
 Catena Yuri:24.41:-30.38:4.52:false:false:true:1074:en.wikipedia.org/wiki/Catena_Yuri:LINEAR
+Catena Brigitte:18.50:27.49:7.65:false:false:true:1057::LINEAR
+Catena Littrow:22.23:29.61:10.30:false:false:true:1065::LINEAR
+Catena Pierre:19.76:-31.86:9.44:false:false:true:1069::LINEAR
+Catena Timocharis:29.09:-13.21:48.37:false:false:true:1073::LINEAR
 Rupes Recta:-21.67:-7.70:115.95:false:false:true:5230:en.wikipedia.org/wiki/Rupes_Recta:LINEAR
 Rupes Altai:-24.32:23.12:545.19:true:false:false:5224:en.wikipedia.org/wiki/Rupes_Altai:LINEAR
 Rupes Cauchy:9.31:37.08:169.85:false:false:true:5226:en.wikipedia.org/wiki/Rupes_Cauchy:LINEAR
@@ -774,6 +909,7 @@ Rupes Kelvin:-28.03:-33.17:85.92:false:false:true:5227:en.wikipedia.org/wiki/Rup
 Rupes Boris:30.67:-33.60:8.58:false:false:true:5225:en.wikipedia.org/wiki/Rupes_Boris:LINEAR
 Rupes Toscanelli:26.97:-47.53:50.14:false:false:true:5232:en.wikipedia.org/wiki/Rupes_Toscanelli:LINEAR
 Rupes Liebig:-25.14:-45.92:144.78:false:false:true:5228:en.wikipedia.org/wiki/Rupes_Liebig:LINEAR
+Rupes Mercator:-30.21:-22.84:132.40:false:false:true:5229:en.wikipedia.org/wiki/Rupes_Mercator:LINEAR
 
 # === ADDITIONAL NEAR-SIDE CRATERS (USGS Gazetteer, within 60 deg of disk center) ===
 Abbot:5.56:54.74:10.40:false:false:true:10
