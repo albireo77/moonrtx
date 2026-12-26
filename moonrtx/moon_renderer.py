@@ -154,14 +154,11 @@ class MoonRenderer(StatusMixin, FullScreenMixin, DialogsMixin, PlanningMixin,
     # shadow evolution of each other, so it stays at 1e-4.
     # marching_step is how far a ray advances between looks at the terrain, and
     # it does decide shadow length: a shadow ray jumps any crest narrower than
-    # its step, and the ground behind is lit. The earlier 5e-3 (870 m) left
-    # stripes along shadow edges and the shadow in Archimedes, Sun at about
-    # 3.4 deg, short by 7.8 minutes of evolution against 2e-4, where it has
-    # converged; 2e-3 leaves 1.8 of them and 1e-3 (170 m) leaves 0.5. A frame
-    # takes up to 1.6 times as long at 1e-3 as at 5e-3, which a held Q or W
-    # shows: 10 pictures a second in place of 15 on a 4K screen. So the quick
-    # pictures drawn meanwhile are made at PREVIEW_MARCHING_STEP, and the
-    # shadows reach their full length once the picture settles.
+    # its step, and the ground behind is lit. It stays coarse, at 5e-3 (870 m),
+    # for speed. The price is faint stripes along shadow edges and the shadow in
+    # Archimedes, Sun at about 3.4 deg, short by 7.8 minutes of evolution
+    # against 2e-4, where it has converged. 1e-3 leaves 0.5 of them, but a frame
+    # takes up to 1.6 times as long.
     # marching_step_eps sets how close to
     # the terrain the bisection places each hit, and the shadow ray starts
     # there, so every metre of it shortens shadows by 1/tan(sun altitude)
@@ -176,8 +173,7 @@ class MoonRenderer(StatusMixin, FullScreenMixin, DialogsMixin, PlanningMixin,
     # from. In a settled picture that is lost among the other frames, but in a
     # quick one it is a black dot, so those start their rays a little higher.
     SCENE_EPSILON = 1.0e-4
-    MARCHING_STEP = 1.0e-3
-    PREVIEW_MARCHING_STEP = 5.0e-3
+    MARCHING_STEP = 5.0e-3
     MARCHING_STEP_EPS = 3.0e-5
     PREVIEW_MARCHING_STEP_EPS = 3.0e-4
 
@@ -723,15 +719,13 @@ class MoonRenderer(StatusMixin, FullScreenMixin, DialogsMixin, PlanningMixin,
 
     def _set_preview(self, on: bool):
         """
-        Change between quick pictures, of one frame and with a coarser look at
-        the terrain (see MARCHING_STEP), and settled ones. Near full Moon the
-        light differs as well (see sun_share).
+        Change between quick pictures, of one frame and with shadow rays started
+        a little higher (see MARCHING_STEP_EPS), and settled ones. Near full Moon
+        the light differs as well (see sun_share).
         """
         self._preview_active = on
         self.rt.set_param(max_accumulation_frames=self.PREVIEW_ACCUMULATION_FRAMES if on
                           else self.ACCUMULATION_FRAMES)
-        self.rt.set_float("marching_step", self.PREVIEW_MARCHING_STEP if on
-                          else self.MARCHING_STEP)
         self.rt.set_float("marching_step_eps", self.PREVIEW_MARCHING_STEP_EPS if on
                           else self.MARCHING_STEP_EPS)
         with self.rt._padlock:
