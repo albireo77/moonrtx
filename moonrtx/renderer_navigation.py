@@ -258,7 +258,7 @@ class NavigationMixin:
             # Start the auto-advance interval over from this jump, so it does
             # not immediately step away from the time just restored
             if self._auto_advance_var and self._auto_advance_var.get():
-                self._auto_advance_elapsed = 0
+                self._restart_auto_advance()
 
         # Restore initial camera parameters
         up = cp.up[:]

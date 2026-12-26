@@ -6,6 +6,7 @@ import gc
 import math
 import sys
 import threading
+import time
 from types import SimpleNamespace
 import numpy as np
 from contextlib import contextmanager
@@ -511,9 +512,8 @@ class MoonRenderer(StatusMixin, FullScreenMixin, DialogsMixin, PlanningMixin,
         # Auto-advance (real-time playback) settings
         self._auto_advance_var = None
         self._auto_advance_id = None
-        self._auto_advance_elapsed = 0
-        self._auto_advance_interval = 1000  # tick interval in ms
-        self._auto_advance_target_ms = time_step_minutes * 60 * 1000
+        self._auto_advance_from = 0.0       # when the step now waited for began, computer's clock
+        self._auto_advance_interval = 1000  # how often that clock is looked at, in ms
 
         self._info_frame = None
         self._info_first_row = None     # where the eclipse rows go in above
@@ -606,22 +606,25 @@ class MoonRenderer(StatusMixin, FullScreenMixin, DialogsMixin, PlanningMixin,
         if new_step == self.time_step_minutes:
             return
         self.time_step_minutes = new_step
-        self._auto_advance_target_ms = new_step * 60 * 1000
-        # Reset auto-advance counter when time step changes while active
+        # The wait starts over when the time step changes while active
         if self._auto_advance_var and self._auto_advance_var.get():
-            self._auto_advance_elapsed = 0
+            self._restart_auto_advance()
         self._update_status_time()
         self.sync_toolbox_step()
 
     def _on_auto_advance_toggle(self):
         """Called when the auto-advance checkbox is toggled."""
         if self._auto_advance_var.get():
-            self._auto_advance_elapsed = 0
+            self._restart_auto_advance()
             self._schedule_auto_advance()
         else:
             if self._auto_advance_id is not None:
                 self.rt._root.after_cancel(self._auto_advance_id)
                 self._auto_advance_id = None
+
+    def _restart_auto_advance(self):
+        """Wait a whole time step from now before auto-advance moves the clock."""
+        self._auto_advance_from = time.time()
 
     def _schedule_auto_advance(self):
         """Schedule the next auto-advance tick."""
@@ -630,16 +633,29 @@ class MoonRenderer(StatusMixin, FullScreenMixin, DialogsMixin, PlanningMixin,
                 self._auto_advance_interval, self._auto_advance_tick)
 
     def _auto_advance_tick(self):
-        """Periodic tick for auto-advance."""
+        """
+        Periodic tick for auto-advance: move the clock by the time step once
+        that long has passed on the computer's clock.
+
+        The ticks themselves are not counted: each comes a little late, which
+        put the Moon some 18 seconds an hour behind, and none come at all while
+        the computer sleeps. After a sleep all the steps missed are made in one
+        move. The next wait is counted from when this step was due rather than
+        from the tick that noticed it, so being late never adds up.
+        """
         if not self._auto_advance_var.get():
             self._auto_advance_id = None
             return
-        self._auto_advance_elapsed += self._auto_advance_interval
-        if self._auto_advance_elapsed >= self._auto_advance_target_ms:
-            self._auto_advance_elapsed = 0
+        step_seconds = self.time_step_minutes * 60
+        steps = (time.time() - self._auto_advance_from) // step_seconds
+        if steps < 0:                   # the computer's clock was put back
+            self._restart_auto_advance()
+        elif steps:
+            due = self._auto_advance_from + steps * step_seconds
             # The clock following the time of day, no move to go back from
             with self.time_history_paused():
-                self.change_time(self.time_step_minutes)
+                self.change_time(int(steps) * self.time_step_minutes)
+            self._auto_advance_from = due       # change_time has restarted the wait
         self._schedule_auto_advance()
 
     def set_time_to_now(self):
@@ -648,7 +664,7 @@ class MoonRenderer(StatusMixin, FullScreenMixin, DialogsMixin, PlanningMixin,
         self.update_view(datetime.now().astimezone())
 
         if self._auto_advance_var and self._auto_advance_var.get():
-            self._auto_advance_elapsed = 0
+            self._restart_auto_advance()
 
         self._update_all_status_panels()
 
@@ -672,7 +688,7 @@ class MoonRenderer(StatusMixin, FullScreenMixin, DialogsMixin, PlanningMixin,
             return
 
         if self._auto_advance_var and self._auto_advance_var.get():
-            self._auto_advance_elapsed = 0
+            self._restart_auto_advance()
 
         new_dt_local = self.shifted_time(delta_minutes)
 

@@ -658,9 +658,9 @@ class TimeToolboxMixin:
                 self.update_view(new_dt_local)
             if record:
                 self.record_time_jump(previous)
-            # Reset auto-advance counter when time is manually set
+            # Auto-advance waits a whole step from a time set by hand
             if self._auto_advance_var and self._auto_advance_var.get():
-                self._auto_advance_elapsed = 0
+                self._restart_auto_advance()
             self._update_all_status_panels()
             error_var.set("")
 

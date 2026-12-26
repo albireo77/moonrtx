@@ -644,7 +644,7 @@ class PlanningMixin:
         if not quiet:
             self.record_time_jump(previous)
         if self._auto_advance_var and self._auto_advance_var.get():
-            self._auto_advance_elapsed = 0
+            self._restart_auto_advance()
         self._update_all_status_panels()
 
     # ---- the frame a dialog of results is built in ----
