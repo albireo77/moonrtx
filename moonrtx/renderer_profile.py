@@ -620,7 +620,8 @@ class ProfileMixin:
         line_w = max(1, cell_w // 5)
         end_r = max(3, round(cell_w * 0.6))     # the circles marking the line's ends
 
-        # The summary on the left of the top row, the readout's choice on its right
+        # The summary on the left of the top row; on its right, packed from the
+        # edge inwards, Help, the readout's choice and the arrows
         top_row = tk.Frame(frame)
         top_row.pack(fill=tk.X)
         summary_var = tk.StringVar()
@@ -631,9 +632,6 @@ class ProfileMixin:
         def light_change_toggled():
             self._profile_show_light_change = light_change_var.get()
             refresh_readout()
-
-        ttk.Checkbutton(top_row, text="Light change", variable=light_change_var,
-                        command=light_change_toggled).pack(side=tk.RIGHT)
 
         # What the window does not say on its face, as the graph keeps its own
         # (see feature_graph_dialog) - among it how finely the map holds the
@@ -695,8 +693,11 @@ class ProfileMixin:
             "   fits what is in view, the numbers above stay those of the line.\n"
             "• Drag the window's edges to make the profile larger.")
         help_label = tk.Label(top_row, text="Help", font=font, fg='#606060')
-        help_label.pack(side=tk.RIGHT, padx=pad)
+        help_label.pack(side=tk.RIGHT)
         ToolTip(help_label, help_hint)
+
+        ttk.Checkbutton(top_row, text="Light change", variable=light_change_var,
+                        command=light_change_toggled).pack(side=tk.RIGHT, padx=pad)
 
         # Mirrors the drawing alone: distances and heights are still counted
         # from the start of the line, which the filled circle marks wherever
@@ -708,7 +709,7 @@ class ProfileMixin:
         # The arrows alone, the tooltip saying what they do; a themed button
         # being as wide as a word unless told otherwise
         flip_button = ttk.Button(top_row, text="⇄", width=3, command=flip)
-        # Clear of the summary, close to Help
+        # Clear of the summary, close to the Light change box
         flip_button.pack(side=tk.RIGHT, padx=(2 * cell_w, 0))
         ToolTip(flip_button, "Draw the profile the other way round, left to right")
 
