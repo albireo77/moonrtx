@@ -3,8 +3,9 @@ import math
 import os
 import shutil
 import cv2
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
-from typing import Optional
+from typing import NamedTuple, Optional
 
 import numpy as np
 from PIL import Image
@@ -405,6 +406,8 @@ def elevation_map_problem(filepath: str, downscale: int,
     A map already cached at this downscale is fine without looking: it was read
     and divided once, and its source may not be there any more.
     """
+    if is_turned_map(filepath):
+        return _turned_map_problem(filepath, downscale)
     if downscale_cache_available(filepath, downscale):
         return None
     if os.path.isfile(filepath):
@@ -610,6 +613,84 @@ def load_elevation_data(filepath: str, downscale: int) -> tuple[np.ndarray, floa
     return elevation, radius_scale
 
 
+class TurnedMap(NamedTuple):
+    """
+    A ready-made elevation map whose pole stands at a place of interest.
+
+    PlotOptiX stretches one height map over the whole Moon, so a piece of a
+    finer map cannot be laid on its own area. But a map's samples crowd together
+    towards its pole, and the map can be turned to have its pole anywhere: with
+    the pole beside Archimedes the ground around it is drawn from samples as
+    fine as the Kaguya survey's, and the rest of the Moon is still there. The
+    color map goes over the same surface, so it is turned the same way as it is
+    loaded (see _turn_color).
+
+    Only the picture is drawn from it. Everything that looks a height up by its
+    latitude and longitude reads the ordinary map named in `heights`.
+    """
+    elevation: str              # .npy of displacement factors, as load_elevation_data makes them
+    heights: str                # the ordinary elevation map heights are read from
+    heights_downscale: int
+    pole_lat: float
+    pole_lon: float
+    radius_scale: float
+
+    def axes(self) -> tuple[np.ndarray, np.ndarray]:
+        """
+        Unit vectors, in the Moon's own frame, to the map's pole and to its zero
+        longitude, which lies due south of the pole. In that frame +Z is the
+        Moon's north, -Y its zero longitude and +X its east.
+        """
+        def direction(lat, lon):
+            lat, lon = math.radians(lat), math.radians(lon)
+            return np.array([math.cos(lat) * math.sin(lon),
+                             -math.cos(lat) * math.cos(lon),
+                             math.sin(lat)])
+        return (direction(self.pole_lat, self.pole_lon),
+                direction(self.pole_lat - 90.0, self.pole_lon))
+
+
+def is_turned_map(filepath: str) -> bool:
+    """Whether this elevation file is a TurnedMap: an .npy, where a survey map is a TIFF."""
+    return filepath.lower().endswith(".npy")
+
+
+def read_turned_map(filepath: str) -> TurnedMap:
+    """
+    Describe a turned map from the .json beside it, without reading the map.
+    The files it names are in the same folder. Raises OSError, ValueError or
+    KeyError when that .json is not there or does not describe one.
+    """
+    folder = os.path.dirname(os.path.abspath(filepath))
+    with open(os.path.splitext(filepath)[0] + ".json", "r", encoding="utf-8") as f:
+        meta = json.load(f)
+    return TurnedMap(elevation=filepath,
+                     heights=os.path.join(folder, meta["heights"]),
+                     heights_downscale=int(meta["heights_downscale"]),
+                     pole_lat=float(meta["pole_lat"]),
+                     pole_lon=float(meta["pole_lon"]),
+                     radius_scale=float(meta["radius_scale"]))
+
+
+def _turned_map_problem(filepath: str, downscale: int) -> Optional[str]:
+    """Why a turned map cannot be used, or None (see elevation_map_problem)."""
+    name = os.path.basename(filepath)
+    if not os.path.isfile(filepath):
+        return f"Elevation file not found: {filepath}"
+    try:
+        turned = read_turned_map(filepath)
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        return (f"{name} cannot be used as an elevation map: the .json file that "
+                f"should describe it is missing or not complete ({e!r}).")
+    if downscale != 1:
+        return f"{name} is a ready-made map, used as it is.\nSet Elevation downscale (--downscale) to 1."
+    if not (os.path.isfile(turned.heights)
+            or downscale_cache_available(turned.heights, turned.heights_downscale)):
+        return (f"{name} needs the ordinary elevation map to read heights from, "
+                f"which was not found: {turned.heights}")
+    return None
+
+
 # Color map downscale factors OpenCV can decode straight to, so the full-size
 # image is never allocated. Anything else would mean decoding in full first,
 # which is exactly what the factor is there to avoid.
@@ -683,7 +764,8 @@ def _albedo_lut() -> np.ndarray:
     return lut.astype(np.uint8)
 
 
-def load_color_data(filepath: str, downscale: int = 1) -> np.ndarray:
+def load_color_data(filepath: str, downscale: int = 1,
+                    turned: Optional[TurnedMap] = None) -> np.ndarray:
     """
     Load and process the Moon color/albedo data.
 
@@ -695,6 +777,8 @@ def load_color_data(filepath: str, downscale: int = 1) -> np.ndarray:
         Decode the map at 1/downscale of its size, one of COLOR_DOWNSCALE_FACTORS.
         Peak memory falls with the square of it, which is what makes maps beyond
         a few hundred megapixels loadable at all.
+    turned : TurnedMap, optional
+        The elevation map it is to go with, when that is a turned one
 
     Returns
     -------
@@ -715,7 +799,7 @@ def load_color_data(filepath: str, downscale: int = 1) -> np.ndarray:
             color_src, _ = _load_cache(cache_base, fingerprint)
         if color_src is not None:
             print(f"  Loaded from cache: {cache_base}.npy, dimensions {color_src.shape}")
-            return _moon_texture(color_src)
+            return _moon_texture(color_src if turned is None else _turn_color(color_src, turned))
 
     if not os.path.isfile(filepath):
         raise FileNotFoundError(
@@ -735,7 +819,64 @@ def load_color_data(filepath: str, downscale: int = 1) -> np.ndarray:
     if fingerprint is not None:
         _save_cache(cache_base, color_src, fingerprint)
 
-    return _moon_texture(color_src)
+    return _moon_texture(color_src if turned is None else _turn_color(color_src, turned))
+
+
+# The most a color map turned to go with a TurnedMap may take on the GPU. The
+# elevation map alone is 6 GB of an 8 GB card, and at this size the 27360 x 13680
+# color map still fits beside it, the star map and the desktop. It is kept
+# as tall as it was, which is what holds its detail around the pole, and
+# narrowed instead: samples along the rows are closest together there.
+_TURNED_COLOR_MAX_BYTES = 450 * 1024**2
+_TURNED_COLOR_BLOCK_ROWS = 128
+_TURNED_COLOR_THREADS = 8
+# cv2.remap takes neither a source nor a result with a side past 16 signed bits
+_REMAP_MAX_SIDE = 32766
+
+
+def _turn_color(color_src: np.ndarray, turned: TurnedMap) -> np.ndarray:
+    """
+    The decoded color map laid out as the turned elevation map is, so the two
+    fall on the same ground: rows run from the turned map's pole, columns round it.
+    """
+    height, width = color_src.shape[:2]
+    if max(height, width) > _REMAP_MAX_SIDE:
+        raise MapTooLargeError(
+            f"The color map ({width} x {height}) is too large to use with a ready-made "
+            f"elevation map.\n{COLOR_DOWNSCALE_REMEDY}")
+    out_w = min(height, _TURNED_COLOR_MAX_BYTES // (4 * height))
+    print(f"  Turning it to the elevation map's pole: ({height}, {out_w})")
+    out = np.empty((height, out_w, 3), dtype=np.uint8)
+    north, zero_lon = turned.axes()
+    east = np.cross(north, zero_lon)
+
+    def turn(top: int):
+        rows = np.arange(top, min(top + _TURNED_COLOR_BLOCK_ROWS, height))
+        lat = np.pi / 2 - (rows + 0.5) * np.pi / height
+        # Away from the pole a sample spans several of the source's: averaged
+        # over them, or fine bright spots would come and go
+        across = np.cos(lat).max() * width / out_w
+        k = min(max(1, math.ceil(across)), _REMAP_MAX_SIDE // out_w)
+        lon = -np.pi + (np.arange(out_w * k) + 0.5) * 2 * np.pi / (out_w * k)
+        up, out_from_axis = np.sin(lat)[:, None], np.cos(lat)[:, None]
+        x, y, z = (up * north[i] + out_from_axis * (np.cos(lon) * zero_lon[i] + np.sin(lon) * east[i])
+                   for i in range(3))
+        row = (0.5 - np.arcsin(np.clip(z, -1.0, 1.0)) / np.pi) * height - 0.5
+        col = (np.arctan2(x, -y) / (2 * np.pi) + 0.5) * width - 0.5
+        band = cv2.remap(color_src, col.astype(np.float32),
+                         np.clip(row, 0, height - 1).astype(np.float32),
+                         cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP)
+        if k > 1:
+            band = cv2.resize(band, (out_w, len(rows)), interpolation=cv2.INTER_AREA)
+        out[rows[0]:rows[-1] + 1] = band
+
+    with _fits_in_memory("the color map", COLOR_DOWNSCALE_REMEDY):
+        with ThreadPoolExecutor(_TURNED_COLOR_THREADS) as pool:
+            list(pool.map(turn, range(0, height, _TURNED_COLOR_BLOCK_ROWS)))
+    # The texture wraps from its first row to its last, which lies at the
+    # opposite end of the Moon: made the same, nothing of it shows at the pole
+    out[0] = out[-1] = out[0].mean(axis=0)
+    return out
 
 
 def _moon_texture(color_src: np.ndarray) -> np.ndarray:

@@ -653,7 +653,8 @@ class ProfileMixin:
         # as the graph's Help is
         help_hint = (
             "• The ground along a line measured with the right Ctrl, from the\n"
-            "   elevation map the surface is drawn with.\n"
+            + ("   elevation map the surface is drawn with.\n" if self.turned_map is None else
+               "   ordinary elevation map: the surface is drawn from a finer one.\n") +
             "• Heights are counted from the start of the line, where the drag began.\n"
             "• The place under the pointer is marked on the Moon with an orange dot.\n"
             f"• The map holds one height every {spacing_m:.0f} m{averaged}.\n"

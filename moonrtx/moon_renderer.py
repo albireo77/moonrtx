@@ -21,7 +21,7 @@ from moonrtx import astro
 from moonrtx.shared_types import (Camera, MAP_TOO_LARGE_EXIT_CODE,
                                   MapTooLargeError, Observer)
 from moonrtx.data_loader import (load_moon_features, load_elevation_data, load_color_data,
-                                 load_starmap, MOON_REFERENCE_RADIUS_M, SRGB_GAMMA)
+                                 is_turned_map, read_turned_map, load_starmap, MOON_REFERENCE_RADIUS_M, SRGB_GAMMA)
 from moonrtx.view_orientation import VIEW_ORIENTATION_NSWE, VIEW_ORIENTATION_NSEW, VIEW_ORIENTATION_SNEW, VIEW_ORIENTATION_SNWE
 from moonrtx.display import make_dpi_aware, screen_size, starmap_target_width
 
@@ -273,7 +273,8 @@ class MoonRenderer(StatusMixin, FullScreenMixin, DialogsMixin, PlanningMixin,
         Parameters
         ----------
         elevation_file : str
-            Path to Moon elevation data TIFF
+            Path to Moon elevation data TIFF, or to a ready-made turned map
+            (see data_loader.TurnedMap)
         color_file : str
             Path to Moon color data TIFF
         features_file : str
@@ -305,6 +306,11 @@ class MoonRenderer(StatusMixin, FullScreenMixin, DialogsMixin, PlanningMixin,
         parallactic_mode : bool
             Whether to use parallactic projection mode (default False)
         """
+        # A turned map only draws the surface. Heights are looked up in the
+        # ordinary map it names, so that one's downscale is the one that counts
+        self.turned_map = read_turned_map(elevation_file) if is_turned_map(elevation_file) else None
+        if self.turned_map is not None:
+            elevation_file, downscale = self.turned_map.heights, self.turned_map.heights_downscale
         self.downscale = downscale
         self.color_downscale = color_downscale
         self.gamma = gamma
@@ -319,6 +325,15 @@ class MoonRenderer(StatusMixin, FullScreenMixin, DialogsMixin, PlanningMixin,
         self.color_file = color_file
         self.starmap_file = starmap_file
         self.elevation, self.elevation_radius_scale = load_elevation_data(elevation_file, downscale)
+        if (self.turned_map is not None
+                and abs(self.turned_map.radius_scale - self.elevation_radius_scale) > 1e-6):
+            # Labels, pins and measurements would float over or sink into the ground
+            raise ValueError(f"{self.turned_map.elevation} was not made to the scale of {elevation_file}.")
+        # Where the surface textures have their north and zero longitude, in the
+        # Moon's own frame: the Moon's own, unless the map is a turned one
+        self._map_north, self._map_zero_lon = (
+            self.turned_map.axes() if self.turned_map is not None
+            else (np.array([0.0, 0.0, 1.0]), np.array([0.0, -1.0, 0.0])))
         # Sort features by angular_radius (smallest first) for efficient lookup
         self.moon_features = sorted(load_moon_features(features_file), key=lambda f: f.angular_radius)
         self._init_feature_lookup()
@@ -961,7 +976,8 @@ class MoonRenderer(StatusMixin, FullScreenMixin, DialogsMixin, PlanningMixin,
 
         # Setup material with Moon texture (local for the same reason, ~200 MB).
         # Copy the material so the shared plotoptix module dict stays untouched.
-        color_data = load_color_data(self.color_file, self.color_downscale)
+        turned = self.turned_map
+        color_data = load_color_data(self.color_file, self.color_downscale, turned)
         with self._gpu_upload("the color map texture", color_data.nbytes,
                               "Raise --color-downscale, or use a smaller color map."):
             self.rt.set_texture_2d("moon_color", color_data)
@@ -974,9 +990,12 @@ class MoonRenderer(StatusMixin, FullScreenMixin, DialogsMixin, PlanningMixin,
                         pos=[0, 0, 0], u=[0, 0, 1], v=[0, -1, 0], r=self.MOON_RADIUS)
 
         # Apply displacement map (no refresh: the renderer is not started yet)
-        with self._gpu_upload("the elevation displacement map", self.elevation.nbytes,
-                              "Raise --downscale."):
-            self.rt.set_displacement(self.MOON_OBJECT_NAME, self.elevation, refresh=False)
+        surface = self.elevation if turned is None else np.load(turned.elevation, mmap_mode="r")
+        with self._gpu_upload("the elevation displacement map", surface.nbytes,
+                              "Raise --downscale." if turned is None else
+                              "Close other programs using the GPU, start without the star "
+                              "map, or use the default elevation map."):
+            self.rt.set_displacement(self.MOON_OBJECT_NAME, surface, refresh=False)
 
         cam = self.initial_camera
         self.rt.setup_camera(self.CAMERA_NAME,
@@ -1399,8 +1418,9 @@ class MoonRenderer(StatusMixin, FullScreenMixin, DialogsMixin, PlanningMixin,
         self.moon_rotation_inv = self.moon_rotation.T
         self.light_pos = self.calculate_light_pos()
 
-        u_new = self.moon_rotation[:, 2]        # Z axis of the rotated surface
-        v_new = -self.moon_rotation[:, 1]       # Invert Y axis to match our convention of v pointing down in the texture
+        # North of the surface textures and their zero longitude, turned with the Moon
+        u_new = self.moon_rotation @ self._map_north
+        v_new = self.moon_rotation @ self._map_zero_lon
 
         sun_disk_pos, sun_disk_radius = self.calculate_sun_disk()
         shadow = self.calculate_earth_shadow()

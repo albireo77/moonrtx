@@ -36,6 +36,31 @@ where `--init-view` parameter value is taken from the screenshot default filenam
 
 `python -m moonrtx.main_gui_launcher`
 
+## Local SLDEM2015 elevation maps
+
+A separate tool makes elevation maps that show one area of the Moon in much finer detail than the default map, and fit in the memory of your graphics card. The entire [SLDEM2015](https://imbrium.mit.edu/BROWSE/SLDEM2015/) map would require about 63 GB of GPU memory at its full resolution. The tool takes the heights from that map, which combines those of the Kaguya terrain camera and LOLA.
+
+- Window, where the area is picked on a map of the Moon, by name or by coordinates:
+
+`python -m moonrtx.SLDEM2015.local_maps_gui`  
+
+- Command line, where the area is given by its selenographic coordinates:
+
+`python -m moonrtx.SLDEM2015.local_maps --help`
+
+`python -m moonrtx.SLDEM2015.local_maps --lat 29.72 --lon -3.99`
+
+`python -m moonrtx.SLDEM2015.local_maps --lat -21.67 --lon -7.70 --name "Rupes Recta" --size 4`  
+where `--size` is the graphics memory the map takes in GB. By default it is what suits your graphics card at Full HD, e.g. 6 for a card with 8 GB.
+
+The finished map is saved in `moonrtx/data`. Load it with `--elevation-file` and `--downscale 1`, or enter it in the GUI launcher as the elevation file with elevation downscale 1.
+
+- Areas between 60° S and 60° N can be chosen. SLDEM2015 ends there.
+- Heights are 83 m apart or closer within some 330 km of the map's pole for a 6 GB map, and within less for a smaller one. The pole is a point the tool picks on rough ground beside your area, because on smooth ground a faint star-shaped mark could be seen there.
+- The rest of the Moon is taken from the LOLA map, so MoonRTX's default elevation map is needed too, and is downloaded if missing.
+- A map needs 4 to 9 tiles of SLDEM2015, about 170 MB each. They are kept in `moonrtx/data/sldem2015` for the next maps, and can be deleted.
+- Example area rendered using local elevation map: [Rima Hesiodus and Pitatus](#rima-hesiodus-sldem2015)
+
 ## Notes
 - On first run, around 9GB of data (most of all [Lunar Orbiter Laser Altimeter](https://science.nasa.gov/mission/lro/lola) elevation map) is to be downloaded so internet connection and sufficient disk space is required.
 - On first Moon ephemeris calculation, MoonRTX may download a small Skyfield data set into `moonrtx/data/skyfield`: the JPL `de421.bsp` ephemeris (about 16 MB) plus three small Moon orientation kernels used for the direct lunar body-frame rotation.
@@ -44,7 +69,8 @@ where `--init-view` parameter value is taken from the screenshot default filenam
 - Current MoonRTX will work only with PlotOptiX [0.19.3](https://github.com/rnd-team-dev/plotoptix/releases#release-v0.19.3)+
 - Downscaling of elevation map can take even around 1 minute depending on `--downscale` parameter value (lower value = more time). Once downscaled for the first time, file is cached as .npy file in `data` directory for future use.
 - Color maps beyond a few hundred megapixels can need more RAM than the machine has. `--color-downscale` avoids that: the map is decoded straight at a fraction of its size, so nothing full-size is ever held. As with the elevation map, the result is cached beside the source as an .npy file, and once it is there the source can be deleted to reclaim its space.
-- If you don't like default Moon colors in MoonRTX, you can download color map file (e.g. [lroc_color_poles.tif](https://svs.gsfc.nasa.gov/vis/a000000/a004700/a004720/lroc_color_poles.tif) from [NASA SVS CGI Moon Kit](https://svs.gsfc.nasa.gov/4720) with more realistic, though bland, colors) and load it with `--color-file` parameter on program start.
+- `--elevation-file` also takes a ready-made map: an .npy whose pole is turned to a place of interest, so that the ground around it is drawn in much finer detail, with a .json beside it that says where the pole is and names the ordinary elevation map. Use it with `--downscale 1`. The color map is turned to match as it is loaded. Heights and profiles are read from the ordinary elevation map.
+- If you don't like default Moon colors in MoonRTX, you can download color map file (e.g. [lroc_color_poles.tif](https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a004700/a004720/lroc_color_poles.tif) from [NASA SVS CGI Moon Kit](https://svs.gsfc.nasa.gov/4720) with more realistic, though bland, colors) and load it with `--color-file` parameter on program start. lroc_color_poles map is default color map for local_maps_gui tool.
 
 ## Keyboard and Mouse Actions
 **F1** - Help  
@@ -128,8 +154,8 @@ A photo of the Moon (credits to james7ca@CloudyNights.com, [The April 19 2026 Wa
 **Timocharis**
 ![Timocharis](images/timocharis.jpg)
 
-**Rima Hesiodus and the distant Rupes Recta**
-![Rima Hesiodus](images/rima_hesiodus.jpg)
+<a id="rima-hesiodus-sldem2015"></a>**Rima Hesiodus and Pitatus rendered using local SLDEM2015 elevation map (details [here](#local-sldem2015-elevation-maps))**
+![Rima Hesiodus](images/rima_hesiodus_pitatus_sldem2015.jpg)
 
 **Maria with [Blue Steel color map](https://astrogeology.usgs.gov/search/map/moon_lro_lola_color_shaded_relief_blue_steel_474m)**
 ![Maria](images/maria.jpg)

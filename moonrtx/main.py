@@ -71,7 +71,8 @@ def parse_args():
                         help="Timezone the observation time is given in, as an IANA name. Examples: Europe/Warsaw, America/New_York. "
                              "Omit to use this computer's own timezone.")
     parser.add_argument("--elevation-file", type=str, default=DEFAULT_ELEVATION_FILE_LOCAL_PATH,
-                        help="Path to Moon elevation map local file")
+                        help="Path to Moon elevation map local file. A ready-made map (.npy with its .json beside it) "
+                             "is used with --downscale 1.")
     parser.add_argument("--color-file", type=str, default=DEFAULT_COLOR_FILE_LOCAL_PATH,
                         help="Path to Moon color map local file. Alternate color files can be downloaded from https://svs.gsfc.nasa.gov/4720")
     parser.add_argument("--downscale", type=int, default=2,

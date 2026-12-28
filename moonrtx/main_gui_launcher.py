@@ -531,7 +531,8 @@ class MainWindow(tk.Tk):
              "Its daylight saving and historical rules decide the UTC offset of each date."),
             (self.elevation_file,
              "Path to the Moon elevation map (LOLA LDEM TIFF).\n"
-             "The default one is downloaded on first run if it is not there."),
+             "The default one is downloaded on first run if it is not there.\n"
+             "A ready-made map (.npy) is used with Elevation downscale 1."),
             (self.color_file,
              "Path to the Moon color map.\n"
              "Alternate maps can be downloaded from https://svs.gsfc.nasa.gov/4720"),
