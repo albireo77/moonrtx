@@ -356,7 +356,7 @@ def describe(plan: MapPlan) -> list:
         f"Map's pole: {place_text(plan.pole_lat, plan.pole_lon)}, "
         f"{plan.pole_distance_km:.0f} km from the place",
         f"Heights {plan.row_spacing_m:.0f} m apart or closer: within {plan.fine_radius_km:.0f} km of the pole",
-        f"Kaguya heights: within {reach_km:.0f} km of the pole",
+        f"SLDEM2015 heights: within {reach_km:.0f} km of the pole",
         f"Tiles: {len(plan.tiles)}, "
         + (f"{to_fetch} to download, about {to_fetch * TILE_DOWNLOAD_MB:,} MB" if to_fetch
            else "all downloaded before"),

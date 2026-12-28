@@ -36,6 +36,10 @@ MARK_COLOR = "#ffd27f"          # as MoonRTX's own measuring line
 NAME_COLOR = "#ffffff"
 GRID_COLOR = "#ffffff"
 GRID_APART = "55p"              # the least between two of the grid's lines
+# Said under the plan, while the circles are on the map
+CIRCLES_TEXT = ("\n\nSolid circle: the finest detail, heights 83 m apart or closer.\n"
+                "Dashed circle: SLDEM2015 heights end here, LOLA's follow.\n"
+                "Both are centered on the map's pole, not on the cross.")
 MOVED_PIXELS = 4                # a press that moves no farther than this is a click
 SETTLE_MS = 200                 # after the last move, the view is drawn in full
 # The features named on the map; the rest are named under it, by the pointer
@@ -548,7 +552,7 @@ class LocalMapWindow(tk.Tk):
         if error is not None:
             self.details.config(text=str(error))
         else:
-            self.details.config(text="\n".join(builder.describe(plan)[1:]))
+            self.details.config(text="\n".join(builder.describe(plan)[1:]) + CIRCLES_TEXT)
             if not self.name_typed:
                 self._set_entry(self.name, plan.name)
             self.create_btn.config(state=tk.NORMAL)
