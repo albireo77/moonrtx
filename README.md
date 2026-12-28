@@ -154,7 +154,7 @@ A photo of the Moon (credits to james7ca@CloudyNights.com, [The April 19 2026 Wa
 **Timocharis**
 ![Timocharis](images/timocharis.jpg)
 
-<a id="rima-hesiodus-sldem2015"></a>**Rima Hesiodus and Pitatus rendered with local SLDEM2015 elevation map (details [here](#local-sldem2015-elevation-maps))**
+<a id="rima-hesiodus-sldem2015"></a>**Rima Hesiodus and Pitatus rendered using local SLDEM2015 elevation map (details [here](#local-sldem2015-elevation-maps))**
 ![Rima Hesiodus](images/rima_hesiodus_pitatus_sldem2015.jpg)
 
 **Maria with [Blue Steel color map](https://astrogeology.usgs.gov/search/map/moon_lro_lola_color_shaded_relief_blue_steel_474m)**
