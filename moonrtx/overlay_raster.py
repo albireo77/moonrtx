@@ -8,7 +8,8 @@ ray-traced buffer, and the canvas is not part of it.
 
 What is here draws them a second time, into a picture. `OverlaySurface` answers
 to the handful of canvas calls the overlays make - create_line, create_oval,
-create_polygon, create_text, and the two that ask how big the canvas is - so the
+create_polygon, create_text, create_image, and the two that ask how big the
+canvas is - so the
 overlays can be run against it exactly as they are run against the window,
 without knowing the difference and without a second copy of what they draw.
 Which also means it holds no Tk of its own: it can be used from the raytracing
@@ -278,6 +279,30 @@ class OverlaySurface:
     def _line_width(self, width) -> int:
         return max(1, int(round(float(width) * self._scale)))
 
+    def _fill(self, shape, points, colour):
+        """
+        Fill a shape - the name of ImageDraw's method for it - in a colour that
+        may be a wash, letting what is already there show through.
+
+        ImageDraw puts a colour down with its transparency in place of what was
+        under it, which for a wash would rub out everything beneath the shape.
+        So a wash is drawn by itself, on a piece no larger than it needs, and
+        laid over.
+        """
+        if colour[3] == 255:
+            getattr(self._draw, shape)(points, fill=colour)
+            return
+        xs, ys = [x for x, _y in points], [y for _x, y in points]
+        left, top = max(0, int(min(xs)) - 1), max(0, int(min(ys)) - 1)
+        right = min(self._image.width, int(max(xs)) + 2)
+        bottom = min(self._image.height, int(max(ys)) + 2)
+        if right <= left or bottom <= top:
+            return
+        wash = Image.new("RGBA", (right - left, bottom - top), (0, 0, 0, 0))
+        getattr(ImageDraw.Draw(wash), shape)(
+            [(x - left, y - top) for x, y in points], fill=colour)
+        self._image.alpha_composite(wash, (left, top))
+
     def create_line(self, *args, fill=None, width=1, **_ignored):
         colour = _colour(fill)
         points = _points(args, self._scale)
@@ -293,9 +318,10 @@ class OverlaySurface:
                max(x0, x1) * scale, max(y0, y1) * scale]
         inside = _colour(fill, STIPPLE_ALPHA.get(stipple, 1.0))
         edge = _colour(outline)
-        if inside is not None or edge is not None:
-            self._draw.ellipse(box, fill=inside, outline=edge,
-                               width=self._line_width(width))
+        if inside is not None:
+            self._fill("ellipse", [tuple(box[:2]), tuple(box[2:])], inside)
+        if edge is not None:
+            self._draw.ellipse(box, outline=edge, width=self._line_width(width))
         return self._item()
 
     def create_polygon(self, *args, fill="", outline="", width=1, stipple=None,
@@ -304,7 +330,7 @@ class OverlaySurface:
         inside = _colour(fill, STIPPLE_ALPHA.get(stipple, 1.0))
         edge = _colour(outline)
         if inside is not None and len(points) > 2:
-            self._draw.polygon(points, fill=inside)
+            self._fill("polygon", points, inside)
         # Drawn as a closed line of its own: PIL's polygon outline has no width
         if edge is not None and len(points) > 1:
             self._draw.line(points + [points[0]], fill=edge,
@@ -322,8 +348,11 @@ class OverlaySurface:
         wide = face.getlength(text)
 
         # Tk anchors a text item by its box; the letters are laid out from the
-        # top of that box down to the baseline, which is what PIL draws from
+        # top of that box down to the baseline, which is what PIL draws from.
+        # "center" names no side, though it has an n and an e among its letters.
         anchor = (anchor or "center").lower()
+        if anchor == "center":
+            anchor = ""
         if "w" in anchor:
             left = x
         elif "e" in anchor:
@@ -340,6 +369,28 @@ class OverlaySurface:
         self._draw.text((left, top + ascent), text, font=face, fill=colour,
                         anchor="ls")
         return self._item()
+
+    def create_image(self, x, y, image=None, **_ignored):
+        """
+        Lay an RGBA picture down by its transparency, its top left corner at a
+        whole pixel. A PIL image, not one of Tk's, which only the main thread
+        may read.
+        """
+        scale = self._scale
+        if scale != 1:
+            image = image.resize((image.width * scale, image.height * scale),
+                                 Image.NEAREST)
+        self._image.alpha_composite(image, (int(x) * scale, int(y) * scale))
+        return self._item()
+
+    def fade(self, opacity: float):
+        """
+        Thin everything drawn so far to this much of itself, and nothing drawn
+        after it. Thinned as a whole, it does not show where one line crosses
+        another, as lines each drawn half transparent would.
+        """
+        self._image.putalpha(self._image.getchannel("A").point(
+            lambda alpha: int(round(alpha * opacity))))
 
     # ---- what came of it ----
 

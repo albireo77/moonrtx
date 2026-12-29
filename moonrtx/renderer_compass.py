@@ -16,15 +16,16 @@ the globe as the default view of this moment shows it - the view the End key ret
 to, so the libration and the parallactic roll of the date are already in the
 grey. In pale orange, the globe as it lies now. The difference between the two colours
 is exactly what the rotation keys have done: reset the view and the orange lands
-under the grey, which is then all that shows.
+on the grey, and is then all that shows. The grey one is there to be compared with
+and not to be looked at, so it is nearly transparent and lies under the other.
 
-The planes are filled rather than outlined, in the stipple a Tk canvas has to use
-for want of transparency. An equator projects to an ellipse however the globe is
-turned, so the fill says which way the plane is tilted and how near edge-on it is
-at a glance - the reading the rings of a planet give. It says nothing about a spin
-about the poles, though, and neither does the polar axis: both are unchanged by
-one. The ray across the plane is what shows that, swinging round with the globe,
-its named end saying which way it has gone.
+The planes are filled rather than outlined, in a tint the ground shows through. An
+equator projects to an ellipse however the globe is turned, so the fill says which
+way the plane is tilted and how near edge-on it is at a glance - the reading the
+rings of a planet give. It says nothing about a spin about the poles, though, and
+neither does the polar axis: both are unchanged by one. The ray across the plane
+is what shows that, swinging round with the globe, its named end saying which way
+it has gone.
 
 Drawn flat, a ray pointing at the eye and one pointing away from it can look
 exactly alike, so what stands behind the axis is told from what stands before it.
@@ -51,6 +52,7 @@ import math
 from typing import Optional
 
 import numpy as np
+from PIL import ImageTk
 
 from moonrtx.renderer_overlay import CanvasOverlayMixin
 from moonrtx.view_orientation import (FLIP_HORIZONTAL_VIEW_ORIENTATIONS,
@@ -65,6 +67,7 @@ class CompassMixin:
     # stand, and the pale orange it draws the field in for the globe as it
     # stands now (CanvasOverlayMixin.OVERLAY_ACCENT_COLOR)
     COMPASS_REFERENCE_COLOR = "#9aa7bd"     # the default position, in grey
+    COMPASS_REFERENCE_OPACITY = 0.4         # of 1, for that whole globe
     COMPASS_CURRENT_COLOR = CanvasOverlayMixin.OVERLAY_ACCENT_COLOR   # well clear of the grey
     COMPASS_LINE_WIDTH = 3                  # the axis of each globe
     COMPASS_DOT_RADIUS = 4                  # the bumps along it and on the rim
@@ -76,8 +79,9 @@ class CompassMixin:
     COMPASS_DASH_PX = 7
     COMPASS_DASH_GAP_PX = 5
     # The equatorial plane is filled rather than merely outlined, and the fill
-    # is stippled: a Tk canvas has no transparency, so a dither is the only way
-    # for the disk underneath - and the lines crossing it - to show through.
+    # is a tint, for what is underneath to show through. Named as Tk names its
+    # stipples, but drawn into a picture (see _draw_compass_globes) and so as an
+    # even wash of a quarter, not as dots.
     COMPASS_DISK_STIPPLE = "gray25"
     COMPASS_FONT = ("Consolas", 10, "bold")
     COMPASS_VALUE_FONT = ("Consolas", 10)
@@ -104,6 +108,11 @@ class CompassMixin:
         """Reset the overlay state; called from MoonRenderer.__init__."""
         self.compass_visible = False
         self._compass_items = []
+        # The picture of the two globes that is on the window: Tk shows one only
+        # for as long as it is held. In a list, which the copies of this
+        # renderer made for saved images share rather than hold a picture of
+        # their own, since one may only be let go of on the main thread.
+        self._compass_picture = [None]
         self._compass_refresh_id = None
         self._compass_last_view = None
 
@@ -319,7 +328,7 @@ class CompassMixin:
         Write the three readings under the globe, in the colour of the globe they
         describe, each rimmed in black so that it can be read over ground of any
         brightness. All three stand at zero when the view is at its default,
-        which is the same thing the orange lying under the grey says.
+        which is the same thing the orange lying on the grey says.
         """
         readings = self._compass_readings()
         if readings is None:
@@ -442,39 +451,69 @@ class CompassMixin:
             return
         centre_x, centre_y, radius = placement
 
-        # Each globe is drawn as its equatorial plane, the axis through it, the
-        # point where the prime meridian crosses the equator, and the north pole
-        # the axis ends on. The current globe goes down first and the reference
-        # over it: at the default view the two fall on each other, and grey on
-        # top is the plainest way of saying so.
-        equator = self._compass_equator(self.COMPASS_POINTS)
-        globes = []
-        for basis, colour in ((self._compass_live_basis(), self.COMPASS_CURRENT_COLOR),
-                              (self._compass_default_basis(), self.COMPASS_REFERENCE_COLOR)):
-            screen = self._compass_screen_points(equator, basis)
-            if screen is None:
-                continue
-            globes.append((basis, colour,
-                           self._compass_polygon(screen, centre_x, centre_y, radius)))
-
-        # Both planes are laid down before either axis, so a fill never dims a
-        # line drawn before it
-        for _basis, colour, coords in globes:
-            self._draw_compass_disk(canvas, coords, colour)
-        for basis, colour, _coords in globes:
-            placed = (canvas, centre_x, centre_y, radius, basis, colour)
-            self._draw_compass_front_edge(*placed)
-            # The nearer is drawn over the farther
-            front = self._compass_in_front(basis)
-            if front:
-                self._draw_compass_axis(*placed)
-            self._draw_compass_prime(*placed, front)
-            self._draw_compass_arc(*placed, front)
-            if not front:
-                self._draw_compass_axis(*placed)
-            self._draw_compass_pole(*placed)
-
+        self._draw_compass_globes(canvas, centre_x, centre_y, radius)
         self._draw_compass_readings(canvas, centre_x, centre_y, radius)
+
+    def _draw_compass_globe(self, canvas, centre_x, centre_y, radius, basis, colour):
+        """
+        One globe: its equatorial plane, the axis through it with the north pole
+        it ends on, the point where the prime meridian crosses the equator, and
+        the arc between the two.
+        """
+        screen = self._compass_screen_points(self._compass_equator(self.COMPASS_POINTS),
+                                             basis)
+        if screen is None:
+            return
+        self._draw_compass_disk(
+            canvas, self._compass_polygon(screen, centre_x, centre_y, radius), colour)
+
+        placed = (canvas, centre_x, centre_y, radius, basis, colour)
+        self._draw_compass_front_edge(*placed)
+        # The nearer is drawn over the farther
+        front = self._compass_in_front(basis)
+        if front:
+            self._draw_compass_axis(*placed)
+        self._draw_compass_prime(*placed, front)
+        self._draw_compass_arc(*placed, front)
+        if not front:
+            self._draw_compass_axis(*placed)
+        self._draw_compass_pole(*placed)
+
+    def _draw_compass_globes(self, canvas, centre_x, centre_y, radius):
+        """
+        Both globes, the one of the default view nearly transparent.
+
+        A Tk canvas draws its shapes solid or as a pattern of dots, but it does
+        lay a picture down by the transparency the picture carries. So the globes
+        are drawn into a picture of their own first, and that is put on the
+        canvas: the planes come out as an even tint and the lines smooth, on the
+        window as in a saved image.
+        """
+        # Room round the globe for its labels, up to the edge of the window
+        reach = radius + self._overlay_px(
+            self.COMPASS_FONT[1] + self.COMPASS_LABEL_GAP_PX + self.COMPASS_MARGIN_PX)
+        left = max(0, int(centre_x - reach))
+        top = max(0, int(centre_y - reach))
+        side = int(math.ceil(2 * reach))
+
+        aside = self._overlay_offscreen(side, side)
+        surface = aside._overlay_surface
+        placed = (surface, centre_x - left, centre_y - top, radius)
+        # The reference goes down first and the current globe over it, so that the
+        # one being read is never dimmed by the one it is compared with
+        aside._draw_compass_globe(*placed, self._compass_default_basis(),
+                                  self.COMPASS_REFERENCE_COLOR)
+        surface.fade(self.COMPASS_REFERENCE_OPACITY)
+        aside._draw_compass_globe(*placed, self._compass_live_basis(),
+                                  self.COMPASS_CURRENT_COLOR)
+        picture = surface.image()
+
+        # A saved image takes the picture as it is, and the window as Tk holds one
+        if self._overlay_surface is None:
+            picture = ImageTk.PhotoImage(picture, master=canvas)
+            self._compass_picture[0] = picture
+        self._compass_items.append(
+            canvas.create_image(left, top, image=picture, anchor="nw"))
 
     def _draw_compass_axis(self, canvas, centre_x, centre_y, radius, basis, colour):
         """
@@ -608,6 +647,7 @@ class CompassMixin:
             self._schedule_compass_refresh()
         else:
             self._clear_compass_items()
+            self._compass_picture[0] = None
 
     def toggle_compass(self):
         """Toggle the orientation globe."""
