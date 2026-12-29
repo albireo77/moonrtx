@@ -26,6 +26,13 @@ about the poles, though, and neither does the polar axis: both are unchanged by
 one. The ray across the plane is what shows that, swinging round with the globe,
 its named end saying which way it has gone.
 
+Drawn flat, a ray pointing at the eye and one pointing away from it can look
+exactly alike, so what stands behind the axis is told from what stands before it.
+In front, the ray to longitude 0 and the arc are solid and end in a full dot;
+behind, they are dashed and end in a hollow one. Of the edge of the plane only the
+front half is outlined, which says which way the plane is tipped, and with it
+whether the north pole leans towards the eye or away.
+
 Under the globe the same difference is written out in three numbers: how far the
 middle of the view has been carried in longitude and in latitude, and how far the
 picture has been twisted. They describe where the view stands rather than which
@@ -61,6 +68,13 @@ class CompassMixin:
     COMPASS_CURRENT_COLOR = CanvasOverlayMixin.OVERLAY_ACCENT_COLOR   # well clear of the grey
     COMPASS_LINE_WIDTH = 3                  # the axis of each globe
     COMPASS_DOT_RADIUS = 4                  # the bumps along it and on the rim
+    COMPASS_EDGE_WIDTH = 2                  # the front edge of the plane
+    COMPASS_HOLLOW_WIDTH = 2                # the ring of a bump behind the axis
+    # What lies behind the axis is dashed. The dashes are cut here rather than
+    # asked of Tk, whose own are not drawn alike on every display and are unknown
+    # to the picture a saved image is drawn into.
+    COMPASS_DASH_PX = 7
+    COMPASS_DASH_GAP_PX = 5
     # The equatorial plane is filled rather than merely outlined, and the fill
     # is stippled: a Tk canvas has no transparency, so a dither is the only way
     # for the disk underneath - and the lines crossing it - to show through.
@@ -186,6 +200,45 @@ class CompassMixin:
         angle = np.linspace(0.0, math.pi / 2, points)
         return (np.outer(np.cos(angle), np.array(self.COMPASS_NORTH))
                 + np.outer(np.sin(angle), np.array(self.COMPASS_PRIME)))
+
+    def _compass_in_front(self, basis) -> bool:
+        """
+        Whether longitude 0 stands in front of the polar axis, seen from the eye.
+
+        One answer serves the ray and the whole of the arc. A point of the arc is
+        some way up the axis and some way out along the ray, so against the axis
+        at its own height it is out by a length of the ray and nothing else, and
+        lies on the side of it the ray does - however the axis itself is tipped.
+        """
+        screen = self._compass_screen_points(np.array([self.COMPASS_PRIME], dtype=float),
+                                             basis)
+        return screen is None or bool(screen[0][2])
+
+    @staticmethod
+    def _compass_dashes(coords, dash: float, gap: float, short: float = 0.0) -> list:
+        """
+        A line cut into dashes, each a flat list of canvas coordinates.
+
+        Measured along the line as it is drawn, so the dashes keep their length
+        on a curve and on a ray seen nearly end on. The line stops `short` of its
+        end, for the hollow dot there to stay empty.
+        """
+        points = np.array(coords, dtype=float).reshape(-1, 2)
+        steps = np.hypot(*np.diff(points, axis=0).T)
+        along = np.concatenate(([0.0], np.cumsum(steps)))
+        end = along[-1] - short
+
+        dashes = []
+        start = 0.0
+        while start < end:
+            stop = min(start + dash, end)
+            inside = along[(along > start) & (along < stop)]
+            at = np.concatenate(([start], inside, [stop]))
+            dashes.append(np.column_stack((np.interp(at, along, points[:, 0]),
+                                           np.interp(at, along, points[:, 1])))
+                          .ravel().tolist())
+            start += dash + gap
+        return dashes
 
     def _compass_view_centre(self, basis) -> Optional[tuple]:
         """
@@ -326,11 +379,47 @@ class CompassMixin:
         self._compass_items.append(canvas.create_polygon(
             *coords, fill=colour, stipple=self.COMPASS_DISK_STIPPLE, outline=""))
 
-    def _compass_bump(self, canvas, x, y, colour):
-        """One dot on a line, drawn as a disk of its own colour."""
+    def _draw_compass_front_edge(self, canvas, centre_x, centre_y, radius, basis, colour):
+        """
+        Outline the half of the equator turned towards the eye.
+
+        The same ellipse is a plane seen from above and one seen from below; its
+        front edge being marked is what tells the two apart. Looked at straight
+        along the axis the plane has no front edge, and none is drawn.
+        """
+        sightline = self._locator_sightline(basis)
+        near = self._locator_great_circle(self.COMPASS_NORTH, sightline)
+        if near is None:
+            return
+        self._compass_items.append(canvas.create_line(
+            *self._compass_polygon(self._compass_screen_points(near, basis),
+                                   centre_x, centre_y, radius),
+            fill=colour, width=self._overlay_px(self.COMPASS_EDGE_WIDTH)))
+
+    def _draw_compass_line(self, canvas, coords, colour, front=True):
+        """A line of the globe: solid in front of the axis, dashed behind it."""
+        pieces = [coords] if front else self._compass_dashes(
+            coords, self._overlay_px(self.COMPASS_DASH_PX),
+            self._overlay_px(self.COMPASS_DASH_GAP_PX),
+            self._overlay_px(self.COMPASS_DOT_RADIUS))
+        for piece in pieces:
+            self._compass_items.append(canvas.create_line(
+                *piece, fill=colour, width=self._overlay_px(self.COMPASS_LINE_WIDTH)))
+
+    def _compass_bump(self, canvas, x, y, colour, front=True):
+        """
+        One dot on a line: a disk of its own colour, or a ring of it for a point
+        behind the axis - which is all there is to tell the far side by when the
+        line runs straight away from the eye and has no length to be dashed.
+        """
         bump = self._overlay_px(self.COMPASS_DOT_RADIUS)
-        self._compass_items.append(canvas.create_oval(
-            x - bump, y - bump, x + bump, y + bump, fill=colour, outline=""))
+        box = (x - bump, y - bump, x + bump, y + bump)
+        if front:
+            item = canvas.create_oval(*box, fill=colour, outline="")
+        else:
+            item = canvas.create_oval(*box, fill="", outline=colour,
+                                      width=self._overlay_px(self.COMPASS_HOLLOW_WIDTH))
+        self._compass_items.append(item)
 
     def _compass_at(self, body_point, basis, centre_x, centre_y, radius):
         """One point of the lunar frame, in canvas pixels."""
@@ -373,10 +462,17 @@ class CompassMixin:
         for _basis, colour, coords in globes:
             self._draw_compass_disk(canvas, coords, colour)
         for basis, colour, _coords in globes:
-            self._draw_compass_axis(canvas, centre_x, centre_y, radius, basis, colour)
-            self._draw_compass_prime(canvas, centre_x, centre_y, radius, basis, colour)
-            self._draw_compass_arc(canvas, centre_x, centre_y, radius, basis, colour)
-            self._draw_compass_pole(canvas, centre_x, centre_y, radius, basis, colour)
+            placed = (canvas, centre_x, centre_y, radius, basis, colour)
+            self._draw_compass_front_edge(*placed)
+            # The nearer is drawn over the farther
+            front = self._compass_in_front(basis)
+            if front:
+                self._draw_compass_axis(*placed)
+            self._draw_compass_prime(*placed, front)
+            self._draw_compass_arc(*placed, front)
+            if not front:
+                self._draw_compass_axis(*placed)
+            self._draw_compass_pole(*placed)
 
         self._draw_compass_readings(canvas, centre_x, centre_y, radius)
 
@@ -399,7 +495,8 @@ class CompassMixin:
             fill=colour, width=self._overlay_px(self.COMPASS_LINE_WIDTH)))
         self._compass_bump(canvas, north[0], north[1], colour)
 
-    def _draw_compass_prime(self, canvas, centre_x, centre_y, radius, basis, colour):
+    def _draw_compass_prime(self, canvas, centre_x, centre_y, radius, basis, colour,
+                            front):
         """
         The prime meridian where it crosses the equatorial plane: a ray from the
         centre out to longitude 0, bumped and named at its end.
@@ -407,6 +504,8 @@ class CompassMixin:
         Neither the plane nor the polar axis is changed by a spin about the poles,
         so without this line Ctrl+Left/Right would move nothing here. It swings
         round with the globe instead, and its label says which way it has gone.
+        Solid while it points to the eye's side of the axis, dashed once it points
+        to the far one.
 
         At the default view longitude 0 faces the eye and the line is foreshortened
         to a point on the centre of the disk, which is the reading not spun; the
@@ -416,14 +515,14 @@ class CompassMixin:
         if end is None:
             return
 
-        self._compass_items.append(canvas.create_line(
-            centre_x, centre_y, end[0], end[1],
-            fill=colour, width=self._overlay_px(self.COMPASS_LINE_WIDTH)))
-        self._compass_bump(canvas, end[0], end[1], colour)
+        self._draw_compass_line(canvas, [centre_x, centre_y, end[0], end[1]],
+                                colour, front)
+        self._compass_bump(canvas, end[0], end[1], colour, front)
         self._compass_label(canvas, end[0], end[1], centre_x, centre_y,
                             "0", colour, (0.0, -1.0))
 
-    def _draw_compass_arc(self, canvas, centre_x, centre_y, radius, basis, colour):
+    def _draw_compass_arc(self, canvas, centre_x, centre_y, radius, basis, colour,
+                          front):
         """
         The meridian arc between the ends of the two rays, closing them into one
         shape: a quarter of the globe, drawn as it is really seen.
@@ -437,9 +536,9 @@ class CompassMixin:
                                              basis)
         if screen is None:
             return
-        self._compass_items.append(canvas.create_line(
-            *self._compass_polygon(screen, centre_x, centre_y, radius),
-            fill=colour, width=self._overlay_px(self.COMPASS_LINE_WIDTH)))
+        self._draw_compass_line(
+            canvas, self._compass_polygon(screen, centre_x, centre_y, radius),
+            colour, front)
 
     def _compass_label(self, canvas, x, y, centre_x, centre_y, text, colour, fallback):
         """
