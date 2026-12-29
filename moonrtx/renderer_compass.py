@@ -52,7 +52,6 @@ import math
 from typing import Optional
 
 import numpy as np
-from PIL import ImageTk
 
 from moonrtx.renderer_overlay import CanvasOverlayMixin
 from moonrtx.view_orientation import (FLIP_HORIZONTAL_VIEW_ORIENTATIONS,
@@ -108,11 +107,7 @@ class CompassMixin:
         """Reset the overlay state; called from MoonRenderer.__init__."""
         self.compass_visible = False
         self._compass_items = []
-        # The picture of the two globes that is on the window: Tk shows one only
-        # for as long as it is held. In a list, which the copies of this
-        # renderer made for saved images share rather than hold a picture of
-        # their own, since one may only be let go of on the main thread.
-        self._compass_picture = [None]
+        self._compass_picture = [None]      # on the window now (see _overlay_lay)
         self._compass_refresh_id = None
         self._compass_last_view = None
 
@@ -481,22 +476,13 @@ class CompassMixin:
 
     def _draw_compass_globes(self, canvas, centre_x, centre_y, radius):
         """
-        Both globes, the one of the default view nearly transparent.
-
-        A Tk canvas draws its shapes solid or as a pattern of dots, but it does
-        lay a picture down by the transparency the picture carries. So the globes
-        are drawn into a picture of their own first, and that is put on the
-        canvas: the planes come out as an even tint and the lines smooth, on the
-        window as in a saved image.
+        Both globes, the one of the default view nearly transparent, drawn into
+        a see-through picture (see CanvasOverlayMixin._overlay_aside).
         """
         # Room round the globe for its labels, up to the edge of the window
         reach = radius + self._overlay_px(
             self.COMPASS_FONT[1] + self.COMPASS_LABEL_GAP_PX + self.COMPASS_MARGIN_PX)
-        left = max(0, int(centre_x - reach))
-        top = max(0, int(centre_y - reach))
-        side = int(math.ceil(2 * reach))
-
-        aside = self._overlay_offscreen(side, side)
+        aside, left, top = self._overlay_aside(centre_x, centre_y, reach)
         surface = aside._overlay_surface
         placed = (surface, centre_x - left, centre_y - top, radius)
         # The reference goes down first and the current globe over it, so that the
@@ -506,14 +492,8 @@ class CompassMixin:
         surface.fade(self.COMPASS_REFERENCE_OPACITY)
         aside._draw_compass_globe(*placed, self._compass_live_basis(),
                                   self.COMPASS_CURRENT_COLOR)
-        picture = surface.image()
-
-        # A saved image takes the picture as it is, and the window as Tk holds one
-        if self._overlay_surface is None:
-            picture = ImageTk.PhotoImage(picture, master=canvas)
-            self._compass_picture[0] = picture
         self._compass_items.append(
-            canvas.create_image(left, top, image=picture, anchor="nw"))
+            self._overlay_lay(canvas, aside, left, top, self._compass_picture))
 
     def _draw_compass_axis(self, canvas, centre_x, centre_y, radius, basis, colour):
         """

@@ -29,6 +29,7 @@ import tkinter as tk
 
 import cv2
 import numpy as np
+from PIL import ImageTk
 
 from .overlay_raster import FontBook, OverlaySurface, composite
 from .view_orientation import (FLIP_HORIZONTAL_VIEW_ORIENTATIONS,
@@ -254,6 +255,40 @@ class CanvasOverlayMixin:
         for name in self.OVERLAY_ITEM_LISTS:
             setattr(stand_in, name, [])
         return stand_in
+
+    # ---- see-through pictures on the canvas ----
+
+    # A Tk canvas draws its shapes solid or as a pattern of dots, but it does lay
+    # a picture down by the transparency the picture carries. So an overlay with
+    # tinted areas is drawn into a picture of its own first, and that is put on
+    # the canvas: the tints come out even and the lines smooth, on the window as
+    # in a saved image.
+
+    def _overlay_aside(self, centre_x: float, centre_y: float, reach: float) -> tuple:
+        """
+        A stand-in to draw a square piece of the canvas with, reaching that far
+        from a centre: (stand-in, left, top), the last two being where the piece
+        lies on the canvas and so what to take off the coordinates.
+        """
+        side = int(np.ceil(2 * reach))
+        return (self._overlay_offscreen(side, side),
+                max(0, int(centre_x - reach)), max(0, int(centre_y - reach)))
+
+    def _overlay_lay(self, canvas, aside, left: int, top: int, held: list) -> int:
+        """
+        Put what a stand-in has drawn on the canvas, and hand back the item.
+
+        held is a list of one, for the picture that is on the window: Tk shows
+        one only for as long as it is held. A list, which the copies of this
+        renderer made for saved images share rather than hold a picture of their
+        own, since one may only be let go of on the main thread.
+        """
+        picture = aside._overlay_surface.image()
+        # A saved image takes the picture as it is, and the window as Tk holds one
+        if self._overlay_surface is None:
+            picture = ImageTk.PhotoImage(picture, master=canvas)
+            held[0] = picture
+        return canvas.create_image(left, top, image=picture, anchor="nw")
 
     def overlay_image(self, width: int, height: int, floor: float = 0.0):
         """

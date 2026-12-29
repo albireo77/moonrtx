@@ -35,7 +35,7 @@ outline is the limb itself; magnifying shrinks it from there down to a patch,
 with no step anywhere along the way. Aimed off the Moon altogether, nothing is
 drawn but the disk.
 
-Day and night are both laid on, pale and black, in the same stipple, so the
+Day and night are both laid on, pale and black, in the same tint, so the
 picture behind shows through each alike and the terminator between them is the
 one the ground really has. Two small crosses mark where the Sun and Earth stand
 overhead - the same places the Y key marks on the surface, and in the same
@@ -67,11 +67,12 @@ class LocatorMixin:
     LOCATOR_LIMB_COLOR = "#9aa7bd"          # the rim, and the terminator on it
     LOCATOR_LIT_COLOR = "#e2e7ef"           # daylight, pale
     LOCATOR_DARK_COLOR = "#000000"          # and night, laid on the same way
-    # Stippled for the same reason the compass planes are: a Tk canvas has no
-    # transparency, and magnified far enough the corner this sits in is surface
+    # Half see-through: magnified far enough the corner this sits in is surface
     # rather than sky, which the reader should still be able to see. Both sides
-    # carry the same stipple, so neither hides what is behind it more than the
-    # other and the two read as one disk lit from one side.
+    # carry the same tint, so neither hides what is behind it more than the
+    # other and the two read as one disk lit from one side. Named as Tk names its
+    # stipples, but drawn into a picture (see _overlay_aside) and so as an even
+    # wash, not as dots.
     LOCATOR_FACE_STIPPLE = "gray50"
     # The pale orange of the overlays that measure or mark the picture
     # (CanvasOverlayMixin.OVERLAY_ACCENT_COLOR), which the reading under the
@@ -144,6 +145,7 @@ class LocatorMixin:
         """Reset the overlay state; called from MoonRenderer.__init__."""
         self.locator_visible = False
         self._locator_items = []
+        self._locator_picture = [None]      # on the window now (see _overlay_lay)
         self._locator_refresh_id = None
         self._locator_last_view = None
 
@@ -715,8 +717,25 @@ class LocatorMixin:
             return
         centre_x, centre_y, radius = placement
 
+        # The disk and its letters, out to the edges of the window
+        reach = (radius + self._locator_label_room(radius)
+                 + self._overlay_px(self.LOCATOR_MARGIN_PX))
+        aside, left, top = self._overlay_aside(centre_x, centre_y, reach)
+        aside._draw_locator_disk(aside._overlay_surface, basis,
+                                 centre_x - left, centre_y - top, radius)
+        self._locator_items.append(
+            self._overlay_lay(canvas, aside, left, top, self._locator_picture))
+
+        self._locator_items.extend(self._rimmed_text(
+            canvas, centre_x,
+            centre_y + radius + self._overlay_px(self.LOCATOR_VALUE_GAP_PX),
+            self._locator_reading(self._locator_centre()), self.OVERLAY_ACCENT_COLOR,
+            self.LOCATOR_FONT))
+
+    def _draw_locator_disk(self, canvas, basis, centre_x, centre_y, radius):
+        """The disk with all that is marked on it, and the edge of the picture."""
         # Day and night first, so everything else is drawn over them. Both go on
-        # in the same stipple: the one is pale and the other black, and the
+        # in the same tint: the one is pale and the other black, and the
         # picture behind shows through each of them equally.
         for lit, colour in ((True, self.LOCATOR_LIT_COLOR),
                             (False, self.LOCATOR_DARK_COLOR)):
@@ -768,14 +787,6 @@ class LocatorMixin:
             if coords is not None:
                 self._draw_locator_field(canvas, coords)
 
-        centre = self._locator_centre()
-
-        self._locator_items.extend(self._rimmed_text(
-            canvas, centre_x,
-            centre_y + radius + self._overlay_px(self.LOCATOR_VALUE_GAP_PX),
-            self._locator_reading(centre), self.OVERLAY_ACCENT_COLOR,
-            self.LOCATOR_FONT))
-
     # ---- keeping up with the view ----
 
     def _locator_view_state(self):
@@ -819,6 +830,7 @@ class LocatorMixin:
             self._schedule_locator_refresh()
         else:
             self._clear_locator_items()
+            self._locator_picture[0] = None
 
     def toggle_locator(self):
         """Toggle the where-on-the-Moon inset."""
