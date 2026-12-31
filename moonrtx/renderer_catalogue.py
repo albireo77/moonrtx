@@ -26,7 +26,8 @@ another overlay, over and above the count, and whether or not the catalogue
 itself is on: so the feature being studied is always named, and never twice. It
 is named the way the table marks it: across the feature if it carries a standard
 label, and otherwise beside it with an arrow, as a spot label is, since a name
-written across a small crater hides the crater it names.
+written across a small crater hides the crater it names. A linear feature whose
+direction the table gives is named along it either way, just clear of it.
 
 A satellite crater the catalogue names of its own accord is named by its letter
 alone - the A of Copernicus A - written across it as the rest are: the parent
@@ -213,7 +214,8 @@ class CatalogueMixin:
             return
 
         chosen = self._catalogue_selection()
-        drawn = (tuple(chosen), self.label_scale(), self.view_orientation)
+        drawn = (tuple(chosen), self.label_scale(), self.view_orientation,
+                 self._along_turns([self.moon_features[i] for i in chosen]))
         if drawn == self._catalogue_drawn:
             if moved and self._catalogue_pos is not None:
                 self.rt.update_graph(self.CATALOGUE_GEOM,

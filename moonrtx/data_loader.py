@@ -265,7 +265,7 @@ def load_moon_features(filepath: str) -> list:
     filepath : str
         Path to CSV file with columns: name, latitude, longitude, angular_size,
         standard_label, spot_label, status_bar, optional feature_id,
-        optional www address.
+        optional www address, optional geometry type, optional direction.
         Separator is ':'
         
     Returns
@@ -297,6 +297,7 @@ def load_moon_features(filepath: str) -> list:
                     feature_id_str = parts[7].strip() if len(parts) >= 8 else ''
                     www_address_str = parts[8].strip() if len(parts) >= 9 else ''
                     geometry_type = GeometryType.from_string(parts[9]) if len(parts) >= 10 else GeometryType.CIRCULAR
+                    direction_str = parts[10].strip() if len(parts) >= 11 else ''
                     try:
                         diameter_km = float(diameter_km_str)
                         moon_feature = MoonFeature(
@@ -311,6 +312,7 @@ def load_moon_features(filepath: str) -> list:
                             feature_id=feature_id_str or None,
                             www_address=www_address_str or None,
                             geometry_type=geometry_type,
+                            direction=float(direction_str) % 180.0 if direction_str else None,
                         )
                         moon_features.append(moon_feature)
                     except ValueError as e:

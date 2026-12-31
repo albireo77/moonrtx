@@ -7,6 +7,8 @@ time change is one update_graph call instead of one update_data call per line
 segment (hundreds to thousands of calls before the merge).
 """
 
+from typing import Optional
+
 import numpy as np
 
 from plotoptix.materials import m_flat
@@ -169,7 +171,8 @@ class LabelsMixin:
     # also stood up, turned about the point it names until it stands square to
     # the line of sight: read as if it faced the eye from straight ahead. It
     # is laid so that it runs the way east runs on screen where it stands, so
-    # it still follows the graticule as before. Stood up, the half of it nearer
+    # it still follows the graticule as before - or, given a direction of its own,
+    # the way that direction runs on screen there. Stood up, the half of it nearer
     # the middle of the disk leans down towards the ground - by some 15 km at
     # Archytas, enough to sink into it - so the label is then slid towards the
     # eye along the same line of sight, just far enough that all of it is back
@@ -188,7 +191,7 @@ class LabelsMixin:
     LABEL_RIM_POINTS = 24
 
     def _aimed_at_ground(self, pos: np.ndarray, lat, lon, counts, reach=None,
-                         rim=None) -> np.ndarray:
+                         rim=None, course=None) -> np.ndarray:
         """
         Body-frame label vertices, each label turned so the place it names is
         seen on its own ground from where the eye is now, and stood up to face
@@ -212,6 +215,9 @@ class LabelsMixin:
             For a label written beside its feature, clear of the rim, how far
             out from the centre it was written to start, in degrees of the
             ground (the feature's angular radius); 0 for one written across it
+        course : array_like, optional
+            Which way each label was written to run, in degrees from north
+            through east: 90, due east, unless given another
         """
         R = self.moon_rotation
         if R is None or self.rt is None or len(pos) == 0:
@@ -273,14 +279,19 @@ class LabelsMixin:
         # passing over from one to the other as east shortens from 30 to 10 per
         # cent of its length. Not the two together everywhere: seen at a slant
         # they are not square to each other, and a line between them leans off
-        # the graticule by some degrees
+        # the graticule by some degrees. For a label given a direction of
+        # its own all of this goes for that direction, and the one square to it,
+        # in place of east and north
         pole = R[:, 2]                                  # the Moon's north, in the scene
+        course = np.radians(np.full(len(lat), 90.0) if course is None
+                            else np.atleast_1d(np.asarray(course, dtype=float)))[:, None]
 
         def frame(up_from):
             east = np.cross(pole, up_from)
             norm = np.linalg.norm(east, axis=1, keepdims=True)
             east = np.where(norm > 1e-9, east / np.maximum(norm, 1e-12), R[:, 0])
-            return east, np.cross(up_from, east)
+            along = np.sin(course) * east + np.cos(course) * np.cross(up_from, east)
+            return along, np.cross(up_from, along)
 
         east_named, north_named = frame(named)
         written = np.stack((east_named, north_named, named), axis=1)   # rows: the label's frame
@@ -360,15 +371,18 @@ class LabelsMixin:
         """
         What labels naming these features name: their centres, how far each
         reaches round its centre, and, for labels written beside them, how far
-        out from the centre they were written to start - all in degrees (see
-        _aimed_at_ground). Beside a round feature a label starts clear of its
-        rim; beside any other, from its centre (see moon_grid.create_spot_labels).
+        out from the centre they were written to start, and which way they were
+        written to run - all in degrees (see _aimed_at_ground). Beside a round
+        feature a label starts clear of its rim; beside any other, from its
+        centre (see moon_grid.create_spot_labels).
         """
         return (np.array([f.lat for f in features], dtype=float),
                 np.array([f.lon for f in features], dtype=float),
                 np.array([f.angular_radius for f in features], dtype=float),
                 np.array([f.angular_radius if beside and f.geometry_type is GeometryType.CIRCULAR
-                          else 0.0 for f in features], dtype=float))
+                          else 0.0 for f in features], dtype=float),
+                np.array([90.0 if f.direction is None else f.direction
+                          for f in features], dtype=float))
 
     def _aimed_to_scene(self, pos: np.ndarray, places, counts) -> np.ndarray:
         """
@@ -381,15 +395,17 @@ class LabelsMixin:
             Body-frame vertices of every label in the set, as written
         places : tuple
             (lat, lon) of the place each label names, one per label, and
-            optionally how far what is named reaches round it and how far out
-            a label beside it starts (see _features_places)
+            optionally how far what is named reaches round it, how far out a
+            label beside it starts and which way the label runs (see
+            _features_places)
         counts : array_like
             How many of the vertices belong to each label
         """
         reach = places[2] if len(places) > 2 else None
         rim = places[3] if len(places) > 3 else None
+        course = places[4] if len(places) > 4 else None
         return self._rotate_to_scene(
-            self._aimed_at_ground(pos, places[0], places[1], counts, reach, rim))
+            self._aimed_at_ground(pos, places[0], places[1], counts, reach, rim, course))
 
     def _eye_moved_since_aim(self) -> bool:
         """Whether the eye has moved since the lettering was last aimed."""
@@ -443,7 +459,8 @@ class LabelsMixin:
             -scene[2] if self.view_orientation in FLIP_VERTICAL_VIEW_ORIENTATIONS else scene[2],
         ])
 
-    def _glyph_flips(self, lat: float, lon: float) -> tuple[bool, bool]:
+    def _glyph_flips(self, lat: float, lon: float,
+                     direction: Optional[float] = None) -> tuple[bool, bool]:
         """
         How the glyphs of a label at (lat, lon) have to be mirrored to be read.
 
@@ -472,6 +489,14 @@ class LabelsMixin:
         overlay is built when it is switched on or when the view orientation
         changes - never on a time step - so the lettering holds still while time
         runs and turns only when the view does.
+
+        A label given a direction of its own, as those along linear features
+        are, is asked about with it, and is turned by which way that direction
+        runs on screen: the label stands up when it runs to the right. Seen at a
+        slant that is not what the ground square to it would say. Many such
+        labels run nearly upright, where a small turn of the Moon puts the name upside down, so
+        these are the one kind that is looked at again as time runs (see
+        _along_turns).
         """
         lat_rad, lon_rad = np.radians(lat), np.radians(lon)
         sin_lat, cos_lat = np.sin(lat_rad), np.cos(lat_rad)
@@ -480,10 +505,26 @@ class LabelsMixin:
         # The tangent the glyph stands along, in the body frame
         north = np.array([-sin_lat * sin_lon, sin_lat * cos_lon, cos_lat])
         turn = bool(self._to_screen(north)[1] < 0.0)
+        if direction is not None:
+            course = np.radians(direction)
+            along = np.sin(course) * np.array([cos_lon, sin_lon, 0.0]) + np.cos(course) * north
+            # What is up from the line on screen is what it runs right by, the
+            # other way round where the picture is shown upside down
+            runs_right = (along if self.moon_rotation is None else self.moon_rotation @ along)[0]
+            turn = bool((runs_right < 0.0)
+                        != (self.view_orientation in FLIP_VERTICAL_VIEW_ORIENTATIONS))
 
         mirrored_view = ((self.view_orientation in FLIP_HORIZONTAL_VIEW_ORIENTATIONS)
                          != (self.view_orientation in FLIP_VERTICAL_VIEW_ORIENTATIONS))
         return turn != mirrored_view, turn
+
+    def _along_turns(self, features: list[MoonFeature]) -> tuple:
+        """
+        How the names given a direction of their own have to be mirrored now, to
+        tell whether time has turned one of them over since it was written.
+        """
+        return tuple(self._glyph_flips(f.lat, f.lon, f.direction)
+                     for f in features if f.direction is not None)
 
     @staticmethod
     def _label_graph_arrays(labels: list[MoonLabel]) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -632,6 +673,7 @@ class LabelsMixin:
             return
 
         # Regenerate labels with proper orientation
+        self._standard_turns = self._along_turns(self.standard_label_features)
         self.standard_labels = create_standard_labels(
             self.standard_label_features,
             moon_radius=self.MOON_RADIUS,
@@ -659,6 +701,7 @@ class LabelsMixin:
             return
 
         # Regenerate labels with proper orientation
+        self._spot_turns = self._along_turns(self.spot_label_features)
         self.spot_labels = create_spot_labels(
             self.spot_label_features,
             moon_radius=self.MOON_RADIUS,
@@ -770,6 +813,7 @@ class LabelsMixin:
         self.standard_label_features = [f for f in self.moon_features if f.standard_label]
         if not self.standard_label_features:
             return
+        self._standard_turns = self._along_turns(self.standard_label_features)
         self.standard_labels = create_standard_labels(
             self.standard_label_features,
             moon_radius=self.MOON_RADIUS,
@@ -841,6 +885,7 @@ class LabelsMixin:
         self.spot_label_features = [f for f in self.moon_features if f.spot_label]
         if not self.spot_label_features:
             return
+        self._spot_turns = self._along_turns(self.spot_label_features)
         self.spot_labels = create_spot_labels(
             self.spot_label_features,
             moon_radius=self.MOON_RADIUS,
@@ -927,6 +972,11 @@ class LabelsMixin:
         if self.moon_rotation is None:
             return
 
+        if self._along_turns(self.spot_label_features) != self._spot_turns:
+            # Time has turned a name given a direction upside down
+            self.update_spot_labels_for_view_orientation()
+            return
+
         self.rt.update_graph(
             self.SPOT_LABELS_GEOM,
             pos=self._aimed_to_scene(self._spot_labels_pos, self._spot_places,
@@ -944,6 +994,11 @@ class LabelsMixin:
             return
 
         if self.moon_rotation is None:
+            return
+
+        if self._along_turns(self.standard_label_features) != self._standard_turns:
+            # Time has turned a name given a direction upside down
+            self.update_standard_labels_for_view_orientation()
             return
 
         self.rt.update_graph(

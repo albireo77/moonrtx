@@ -91,6 +91,11 @@ class MoonFeature(NamedTuple):
     feature_id: Optional[str]
     www_address: Optional[str]
     geometry_type: GeometryType
+    # The way the label runs, in degrees from north through east, 0-179: for a
+    # LINEAR feature the way the feature itself does. None for a label running
+    # east, along the graticule, as all do that are given no direction - craters,
+    # and nets and rings of rilles, which have no one way to run
+    direction: Optional[float] = None
 
 
 class Camera(NamedTuple):

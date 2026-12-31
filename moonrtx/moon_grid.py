@@ -2,7 +2,7 @@ import math
 import unicodedata
 
 import numpy as np
-from typing import Callable, NamedTuple
+from typing import Callable, NamedTuple, Optional
 
 from moonrtx.shared_types import GeometryType, MoonFeature, MoonLabel
 
@@ -13,6 +13,10 @@ GRID_DIGIT_SCALE = 0.125
 # Between a feature's rim and the tip of its spot label's arrow, as a share of
 # the lettering's height
 SPOT_LABEL_GAP = 0.2
+# From a linear feature to the middle of the lettering written along it, as a
+# share of the lettering's height: half of it, and a gap. Written on the line
+# itself the name would hide the rille or the scarp it names
+ALONG_LABEL_SIDE = 0.9
 
 # How far lettering floats above the ground, as a share of the Moon's radius.
 # The strokes are tubes up to 0.012 thick (GRID_LABEL_RADIUS), so the centre line
@@ -27,11 +31,12 @@ LABEL_LIFT = 0.0015
 # on where the glyph sits: the graticule converges towards the poles and turns
 # with the Moon, so east and north do not point the same way on screen for every
 # label. A FlipsAt callable answers, for one (lat, lon), how the glyph there has
-# to be mirrored: (flip_horizontal, flip_vertical).
-FlipsAt = Callable[[float, float], tuple[bool, bool]]
+# to be mirrored: (flip_horizontal, flip_vertical). Lettering given a direction
+# of its own to run in, instead of east, is asked about with that direction.
+FlipsAt = Callable[..., tuple[bool, bool]]
 
 
-def no_flips(lat: float, lon: float) -> tuple[bool, bool]:
+def no_flips(lat: float, lon: float, direction: Optional[float] = None) -> tuple[bool, bool]:
     """Default glyph mirroring - none - for callers with no view to orient to."""
     return False, False
 
@@ -550,13 +555,56 @@ def create_centered_text_on_sphere(text: str,
     return all_segments
 
 
+def lay_along(segments: list[np.ndarray], feature: MoonFeature) -> list[np.ndarray]:
+    """
+    Lay lettering over a feature whose label is given a direction.
+
+    The lettering is written round the point where the equator meets the zero
+    meridian, where east, north and up are the axes themselves; that point is put
+    on the feature, and east turned to the feature's direction. So no name is
+    distorted by the converging meridians, whichever way it runs.
+    """
+    lat, lon, course = (math.radians(a) for a in (feature.lat, feature.lon, feature.direction))
+    out = np.array([math.cos(lat) * math.sin(lon), -math.cos(lat) * math.cos(lon), math.sin(lat)])
+    east = np.array([math.cos(lon), math.sin(lon), 0.0])
+    north = np.cross(out, east)
+    along = math.sin(course) * east + math.cos(course) * north
+    laid = np.stack((along, -out, np.cross(out, along)))    # where x, y and z go
+    return [segment @ laid for segment in segments]
+
+
+def create_directed_standard_label(feature: MoonFeature, moon_radius: float, offset: float,
+                                   flips_at: FlipsAt, scale: float) -> MoonLabel:
+    """
+    The standard label of a feature given a direction: written that way, centred
+    on the feature - or, for a linear one, just clear of it on its northern side
+    (the western one where it runs due north).
+    """
+    char_scale = LABEL_CHAR_SCALE * scale
+    flip_horizontal, flip_vertical = flips_at(feature.lat, feature.lon, feature.direction)
+    aside = ALONG_LABEL_SIDE * char_scale if feature.geometry_type is GeometryType.LINEAR else 0.0
+    segments = create_centered_text_on_sphere(
+        text=feature.name,
+        lat=math.degrees(aside / (moon_radius * (1 + offset + LABEL_LIFT))),
+        lon=0.0,
+        moon_radius=moon_radius,
+        offset=offset,
+        char_scale=char_scale,
+        spacing=0.1 * scale,
+        flip_horizontal=flip_horizontal,
+        flip_vertical=flip_vertical
+    )
+    return MoonLabel(segments=lay_along(segments, feature), anchor_point=(feature.lat, feature.lon))
+
+
 def create_standard_labels(standard_label_features: list[MoonFeature], moon_radius: float = 10.0, offset: float = 0.0,
                            flips_at: FlipsAt = no_flips,
                            scale: float = 1.0) -> list[MoonLabel]:
     """
     Create standard labels
 
-    The label is centered at the feature's (latitude, longitude) position.
+    The label is centered at the feature's (latitude, longitude) position, and
+    runs in the feature's direction where it is given one, east where not.
 
     Parameters
     ----------
@@ -580,6 +628,11 @@ def create_standard_labels(standard_label_features: list[MoonFeature], moon_radi
     standard_labels = []
 
     for standard_label_feature in standard_label_features:
+
+        if standard_label_feature.direction is not None:
+            standard_labels.append(create_directed_standard_label(
+                standard_label_feature, moon_radius, offset, flips_at, scale))
+            continue
 
         label_text = standard_label_feature.name
         label_lat = standard_label_feature.lat
@@ -608,6 +661,10 @@ def create_spot_labels(spot_label_features: list[MoonFeature], moon_radius: floa
     """
     Create spot labels
 
+    The label runs in the feature's direction where it is given one, east where
+    not. A linear feature given a direction is named along it as a standard label
+    is, without an arrow: written clear of it, the name leaves it in sight as it is.
+
     Parameters
     ----------
     spot_label_features : list[MoonFeature]
@@ -630,7 +687,21 @@ def create_spot_labels(spot_label_features: list[MoonFeature], moon_radius: floa
 
     for spot_label_feature in spot_label_features:
 
-        flip_horizontal, flip_vertical = flips_at(spot_label_feature.lat, spot_label_feature.lon)
+        direction = spot_label_feature.direction
+        if direction is not None and spot_label_feature.geometry_type is GeometryType.LINEAR:
+            spot_labels.append(create_directed_standard_label(
+                spot_label_feature, moon_radius, offset, flips_at, scale))
+            continue
+
+        if direction is None:
+            flip_horizontal, flip_vertical = flips_at(spot_label_feature.lat, spot_label_feature.lon)
+            centre_lat, centre_lon = spot_label_feature.lat, spot_label_feature.lon
+        else:
+            # Written as if the feature lay where the equator meets the zero
+            # meridian, and laid over it from there (see lay_along)
+            flip_horizontal, flip_vertical = flips_at(
+                spot_label_feature.lat, spot_label_feature.lon, direction)
+            centre_lat, centre_lon = 0.0, 0.0
 
         # The label is written eastward from a point east of the feature, so on
         # screen the feature sits off one end of the text: off the left where
@@ -643,7 +714,7 @@ def create_spot_labels(spot_label_features: list[MoonFeature], moon_radius: floa
             label_text = spot_label_feature.name + " >"
         else:
             label_text = "< " + spot_label_feature.name
-        label_lat = spot_label_feature.lat
+        label_lat = centre_lat
 
         char_scale = LABEL_CHAR_SCALE * scale
         text_radius = moon_radius * (1 + offset + LABEL_LIFT)    # as the text is written
@@ -663,11 +734,11 @@ def create_spot_labels(spot_label_features: list[MoonFeature], moon_radius: floa
             # large crater on the equator and on top of a small feature or a crater
             # far north or south.
             rim = spot_label_feature.angular_radius
-            label_lon = spot_label_feature.lon + (rim + gap + half_glyph) / cos_lat
+            label_lon = centre_lon + (rim + gap + half_glyph) / cos_lat
         else:
             # No rim to clear: the same gap and half glyph, measured from the
             # feature's centre instead of from its rim.
-            label_lon = spot_label_feature.lon + (gap + half_glyph) / cos_lat
+            label_lon = centre_lon + (gap + half_glyph) / cos_lat
 
         spot_label_segments = create_text_on_sphere(
             label_text,
@@ -680,6 +751,9 @@ def create_spot_labels(spot_label_features: list[MoonFeature], moon_radius: floa
             flip_horizontal=flip_horizontal,
             flip_vertical=flip_vertical
         )
+        if direction is not None:
+            spot_label_segments = lay_along(spot_label_segments, spot_label_feature)
+            label_lat, label_lon = spot_label_feature.lat, spot_label_feature.lon
         spot_label = MoonLabel(segments=spot_label_segments, anchor_point=(label_lat, label_lon))
         spot_labels.append(spot_label)
 

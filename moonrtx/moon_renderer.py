@@ -394,6 +394,7 @@ class MoonRenderer(StatusMixin, FullScreenMixin, DialogsMixin, PlanningMixin,
         self._standard_labels_counts = None
         self._standard_units = None
         self._standard_places = None    # what each names (see LabelsMixin._aimed_to_scene)
+        self._standard_turns = ()       # how the names given a direction were turned
 
         # Spot labels settings
         self.spot_labels_visible = False
@@ -404,6 +405,7 @@ class MoonRenderer(StatusMixin, FullScreenMixin, DialogsMixin, PlanningMixin,
         self._spot_labels_counts = None
         self._spot_units = None
         self._spot_places = None
+        self._spot_turns = ()
         # Where the eye was when the lettering was last aimed at the ground
         self._labels_aimed_eye = None
 
