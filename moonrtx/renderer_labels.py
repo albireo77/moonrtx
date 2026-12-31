@@ -54,11 +54,10 @@ class LabelsMixin:
     # magnification is read on a light poll - as the field-of-view frame is.
     LABEL_SCALE_POLL_MS = 250
     GRID_COLOR = [0.50, 0.50, 0.50]
-    SPOT_LABEL_COLOR = [1.0, 0.9, 0.3]
-    # The spot labels' yellow rather than a light grey of their own: grey is lost
-    # against the brightly lit middle of the disk, where the ground is as pale as
-    # the lettering, and the hue still reads there
-    STANDARD_LABEL_COLOR = SPOT_LABEL_COLOR
+    # The names of features the table gives no colour of their own. Yellow rather
+    # than a light grey: grey is lost against the brightly lit middle of the disk,
+    # where the ground is as pale as the lettering, and the hue still reads there
+    LABEL_COLOR = (1.0, 0.9, 0.3)
 
     GRID_LINES_GEOM = "grid_lines"
     GRID_LABELS_GEOM = "grid_labels"
@@ -543,6 +542,11 @@ class LabelsMixin:
                           dtype=np.int64)
         return pos, edges, counts
 
+    def _label_colors(self, features: list[MoonFeature], counts: np.ndarray) -> np.ndarray:
+        """Per-vertex colours of labels naming these features."""
+        return np.repeat(np.array([f.label_color or self.LABEL_COLOR for f in features],
+                                  dtype=np.float32), counts, axis=0)
+
     @staticmethod
     def _features_unit_vectors(features: list[MoonFeature]) -> np.ndarray:
         """Body-frame unit position vectors of features, shape (n, 3)."""
@@ -836,7 +840,7 @@ class LabelsMixin:
                                      self._standard_labels_counts),
             edges=self._standard_labels_edges,
             r=self._label_radii(self._standard_units, self._standard_labels_counts, self.STANDARD_LABEL_RADIUS * self.label_scale()),
-            c=self.STANDARD_LABEL_COLOR,
+            c=self._label_colors(self.standard_label_features, self._standard_labels_counts),
             mat="standard_label_material")
 
         self.standard_labels_visible = True
@@ -908,7 +912,7 @@ class LabelsMixin:
                                      self._spot_labels_counts),
             edges=self._spot_labels_edges,
             r=self._label_radii(self._spot_units, self._spot_labels_counts, self.SPOT_LABEL_RADIUS * self.label_scale()),
-            c=self.SPOT_LABEL_COLOR,
+            c=self._label_colors(self.spot_label_features, self._spot_labels_counts),
             mat="spot_label_material")
 
         self.spot_labels_visible = True

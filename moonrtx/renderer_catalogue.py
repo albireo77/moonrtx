@@ -265,9 +265,7 @@ class CatalogueMixin:
             edges=edges,
             r=np.repeat(self.CATALOGUE_LABEL_RADIUS * self.label_scale(),
                         counts.sum()).astype(np.float32),
-            # The yellow of the standard and spot labels (LabelsMixin): grey was
-            # lost against the brightly lit middle of the disk
-            c=self.SPOT_LABEL_COLOR,
+            c=self._label_colors(across + beside, counts),
             mat="catalogue_material")
 
     def show_catalogue(self, visible: bool = True):

@@ -1,6 +1,7 @@
 import json
 import math
 import os
+import re
 import shutil
 import cv2
 from concurrent.futures import ThreadPoolExecutor
@@ -255,6 +256,23 @@ MOON_REFERENCE_RADIUS_M = 1_737_400.0
 # diameter into the angular size the labels and the status bar work in
 KM_PER_DEGREE = math.radians(1.0) * MOON_REFERENCE_RADIUS_M / 1000.0
 
+# How much of the light the picture is shown with, ahead of the tone curve
+TONEMAP_EXPOSURE = 0.9
+
+
+def parse_label_color(text: str) -> tuple[float, float, float]:
+    """
+    A label colour written as #RRGGBB, as it is to be seen on the screen, in the
+    linear light the renderer works in: what the exposure and the tone curve turn
+    back into it at the default gamma. The brightest shades, above 243 of 255,
+    are out of the exposure's reach and come out as 243.
+    """
+    if not re.fullmatch(r"#[0-9A-Fa-f]{6}", text):
+        raise ValueError(f"label color {text!r} is not of the form #RRGGBB")
+    shown = (int(text[i:i + 2], 16) / 255.0 for i in (1, 3, 5))
+    linear = (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in shown)
+    return tuple(min(c / TONEMAP_EXPOSURE, 1.0) for c in linear)
+
 
 def load_moon_features(filepath: str) -> list:
     """
@@ -265,7 +283,8 @@ def load_moon_features(filepath: str) -> list:
     filepath : str
         Path to CSV file with columns: name, latitude, longitude, angular_size,
         standard_label, spot_label, status_bar, optional feature_id,
-        optional www address, optional geometry type, optional direction.
+        optional www address, optional geometry type, optional direction,
+        optional label color.
         Separator is ':'
         
     Returns
@@ -298,6 +317,7 @@ def load_moon_features(filepath: str) -> list:
                     www_address_str = parts[8].strip() if len(parts) >= 9 else ''
                     geometry_type = GeometryType.from_string(parts[9]) if len(parts) >= 10 else GeometryType.CIRCULAR
                     direction_str = parts[10].strip() if len(parts) >= 11 else ''
+                    label_color_str = parts[11].strip() if len(parts) >= 12 else ''
                     try:
                         diameter_km = float(diameter_km_str)
                         moon_feature = MoonFeature(
@@ -313,6 +333,7 @@ def load_moon_features(filepath: str) -> list:
                             www_address=www_address_str or None,
                             geometry_type=geometry_type,
                             direction=float(direction_str) % 180.0 if direction_str else None,
+                            label_color=parse_label_color(label_color_str) if label_color_str else None,
                         )
                         moon_features.append(moon_feature)
                     except ValueError as e:

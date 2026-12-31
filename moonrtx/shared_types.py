@@ -96,6 +96,9 @@ class MoonFeature(NamedTuple):
     # east, along the graticule, as all do that are given no direction - craters,
     # and nets and rings of rilles, which have no one way to run
     direction: Optional[float] = None
+    # The colour of the label, RGB 0-1 in linear light, as the renderer takes it.
+    # None for the usual one (LabelsMixin.LABEL_COLOR)
+    label_color: Optional[tuple[float, float, float]] = None
 
 
 class Camera(NamedTuple):

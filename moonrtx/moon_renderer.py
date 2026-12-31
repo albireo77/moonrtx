@@ -21,7 +21,8 @@ from moonrtx import astro
 from moonrtx.shared_types import (Camera, MAP_TOO_LARGE_EXIT_CODE,
                                   MapTooLargeError, Observer)
 from moonrtx.data_loader import (load_moon_features, load_elevation_data, load_color_data,
-                                 is_turned_map, read_turned_map, load_starmap, MOON_REFERENCE_RADIUS_M, SRGB_GAMMA)
+                                 is_turned_map, read_turned_map, load_starmap, MOON_REFERENCE_RADIUS_M, SRGB_GAMMA,
+                                 TONEMAP_EXPOSURE)
 from moonrtx.view_orientation import VIEW_ORIENTATION_NSWE, VIEW_ORIENTATION_NSEW, VIEW_ORIENTATION_SNEW, VIEW_ORIENTATION_SNWE
 from moonrtx.display import make_dpi_aware, screen_size, starmap_target_width
 
@@ -957,7 +958,7 @@ class MoonRenderer(StatusMixin, FullScreenMixin, DialogsMixin, PlanningMixin,
         # Tone mapping. This is the only place the viewer's gamma acts, which is
         # what lets [ and ] keys reach exactly the picture starting at that value gives:
         # the textures below are decoded with SRGB_GAMMA, a property of the files.
-        self.rt.set_float("tonemap_exposure", 0.9)
+        self.rt.set_float("tonemap_exposure", TONEMAP_EXPOSURE)
         self._set_tone_curve()      # has to be there before the stage is added
         self.rt.add_postproc("RgbCurve")
 
