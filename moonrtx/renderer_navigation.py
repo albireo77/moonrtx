@@ -156,7 +156,7 @@ class NavigationMixin:
 
         Called once after moon_features is loaded and sorted; the per-feature
         Python loop was too slow for a per-mouse-motion lookup with thousands
-        of features (~1.8 ms scan vs ~0.02 ms vectorized).
+        of features (~1.8 ms scan vs ~0.05 ms vectorized).
         """
         self._sb_lookup = self._feature_lookup(
             [f for f in self.moon_features if f.status_bar])
@@ -165,26 +165,28 @@ class NavigationMixin:
         self._click_lookup = self._feature_lookup(
             [f for f in self.moon_features if f.status_bar or f.spot_label])
 
-    @staticmethod
-    def _feature_lookup(features: list) -> tuple:
-        """The arrays _feature_in_lookup searches, for these features in this order."""
-        lat = np.array([f.lat for f in features])
-        return (features, lat, np.array([f.lon for f in features]),
-                np.cos(np.radians(lat)),
-                np.array([f.angular_radius for f in features]) ** 2)
+    def _feature_lookup(self, features: list) -> tuple:
+        """
+        The arrays _feature_in_lookup searches, for these features in this
+        order: the unit vector to each one's centre, and the square of the
+        chord from there to its rim.
+        """
+        radius = np.radians([f.angular_radius for f in features])
+        return (features, self._features_unit_vectors(features),
+                (2.0 * np.sin(radius / 2.0)) ** 2)
 
-    @staticmethod
-    def _feature_in_lookup(lookup: tuple, lat: float, lon: float) -> Optional[MoonFeature]:
+    def _feature_in_lookup(self, lookup: tuple, lat: float, lon: float) -> Optional[MoonFeature]:
         """
         The first of a lookup's features whose disk takes in this position,
         which is the smallest of them, moon_features being sorted smallest first.
+
+        Measured straight through the globe, between unit vectors, rather than
+        in degrees of latitude and longitude: those go wrong towards the poles,
+        where the meridians close in on each other within a single crater.
         """
-        features, f_lat, f_lon, cos_lat, radius2 = lookup
-        # Squared angular distance from every feature center; small-angle
-        # approximation with cos_lat correction for longitude.
-        dlon = (lon - f_lon + 180.0) % 360.0 - 180.0
-        dist2 = (lat - f_lat) ** 2 + (dlon * cos_lat) ** 2
-        hits = np.flatnonzero(dist2 <= radius2)
+        features, centres, rim2 = lookup
+        away = centres - self._sub_point_direction(lat, lon)
+        hits = np.flatnonzero(np.einsum('ij,ij->i', away, away) <= rim2)
         return features[hits[0]] if hits.size else None
 
     def name_feature_at(self, event):
