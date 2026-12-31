@@ -35,16 +35,18 @@ class LabelsMixin:
 
     # Lettering on the surface is written in scene units, so magnifying the
     # surface magnifies it with everything else: at the far end of the zoom a
-    # name written across a crater is written across the screen. Three sizes are
+    # name written across a crater is written across the screen. Four sizes are
     # kept instead, the smaller ones cutting in as the magnification passes these
     # multiples of the default view. A long name covers some 220 km of ground at
     # the full size, and the view is 3474 km across at the default one, so each
     # size holds until the name reaches about a quarter of the width - which is
-    # where it starts to be more in the way than of use. The N over the pole is
-    # not in this: it stands for the globe, not for the ground, and is wanted
-    # whole at every magnification (see moon_grid.create_moon_grid).
-    LABEL_SCALES = (1.0, 0.5, 0.25)
-    LABEL_SCALE_ABOVE = (4.0, 8.0)      # magnifications the smaller sizes start at
+    # where it starts to be more in the way than of use. The wheel stops
+    # at 14 times, so the last size is met only past it, zooming with Shift and
+    # the mouse. The N over the pole is not in this: it stands for the globe, not
+    # for the ground, and is wanted whole at every magnification (see
+    # moon_grid.create_moon_grid).
+    LABEL_SCALES = (1.0, 0.5, 0.25, 0.125)
+    LABEL_SCALE_ABOVE = (4.0, 8.0, 16.0)    # magnifications the smaller sizes start at
     # The zoom moves under the mouse wheel and under Shift with the right button,
     # the second of them inside PlotOptiX where there is nothing to hook, so the
     # magnification is read on a light poll - as the field-of-view frame is.
