@@ -518,7 +518,7 @@ class LocalMapWindow(tk.Tk):
     def _on_motion(self, event):
         made = self._map_at(event.x, event.y)
         if made is not None:
-            self.under.config(text=f"Your map {builder.finished_text(made)}")
+            self.under.config(text=f"Existing map {builder.finished_text(made)}")
             return
         place = self.view.place(event.x, event.y)
         if place is None:
@@ -654,8 +654,8 @@ class LocalMapWindow(tk.Tk):
             self.details.config(text=str(error))
         else:
             made = builder.map_covering(self.maps, plan.lat, plan.lon)
-            covered = (f"Your map {made.name} ({made.size_gib:g} GB) already shows this place "
-                       "in the finest detail.\n\n" if made is not None else "")
+            covered = (f"Existing map {made.name} ({made.size_gib:g} GB) already covers this place.\n\n"
+                       if made is not None else "")
             self.details.config(text=covered + "\n".join(builder.describe(plan)[1:]) + CIRCLES_TEXT)
             if not self.name_typed:
                 self._set_entry(self.name, plan.name)

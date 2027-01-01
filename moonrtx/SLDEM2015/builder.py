@@ -793,7 +793,7 @@ def map_covering(maps: list, lat: float, lon: float) -> Optional[FinishedMap]:
 def describe_finished(made: FinishedMap) -> list:
     """What there is to say of a finished map, a line to each thing."""
     return [
-        f"Your map {finished_text(made)}",
+        f"Existing map {finished_text(made)}",
         f"Map's pole: {place_text(made.pole_lat, made.pole_lon)}",
         f"Heights {math.pi * made.radius_m / MAP_HEIGHT:.0f} m apart or closer: "
         f"within {made.fine_radius_km:.0f} km of the pole",
