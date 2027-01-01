@@ -87,23 +87,32 @@ def tile_file(folder: str, index: int, level: int) -> str:
     return os.path.join(folder, f"{tile_name(index)}.{level}.npy")
 
 
-def decode_tile(job: tuple) -> int:
+def decode_tile(job: tuple) -> tuple:
     """
     Unpack a downloaded tile into the reductions asked for, each with a border
     one sample wide for its neighbours' edges (see join_tiles). Until those are
     filled in, the border repeats the tile's own edge.
+
+    Returns the tile and None, or the tile and what is wrong with its file when
+    that is damaged.
     """
     path, folder, index, levels, threads = job
     # Read by OpenJPEG as it opens a file; it decodes on one thread otherwise,
     # five times slower
     os.environ["OPJ_NUM_THREADS"] = str(threads)
-    from PIL import Image
+    from PIL import Image, UnidentifiedImageError
     Image.MAX_IMAGE_PIXELS = None       # a tile is past Pillow's limit, and known
-    with Image.open(path) as image:
-        units = np.array(image)
+    try:
+        with Image.open(path) as image:
+            units = np.array(image)
+    except (OSError, ValueError, SyntaxError) as e:
+        # Pillow's own complaints of what is in a file carry no error number;
+        # those that do are the system's, of a file it would not read
+        if getattr(e, "errno", None) is not None:
+            raise
+        return index, "not a JPEG 2000 file" if isinstance(e, UnidentifiedImageError) else str(e)
     if units.shape != TILE_SHAPE or units.dtype != np.uint16:
-        raise ValueError(f"{os.path.basename(path)} is not an SLDEM2015 tile: "
-                         f"{units.shape}, {units.dtype}")
+        return index, f"not an SLDEM2015 tile: {units.shape}, {units.dtype}"
     rows = 1024
     for level in levels:
         h, w = TILE_SHAPE[0] // level, TILE_SHAPE[1] // level
@@ -121,7 +130,7 @@ def decode_tile(job: tuple) -> int:
         out[:, 0], out[:, -1] = out[:, 1], out[:, -2]
         out.flush()
         del out
-    return index
+    return index, None
 
 
 def join_tiles(folder: str, tiles: dict):

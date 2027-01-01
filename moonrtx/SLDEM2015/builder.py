@@ -21,7 +21,7 @@ import subprocess
 import threading
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor, wait
-from multiprocessing import TimeoutError as PoolTimeout, get_context
+from multiprocessing import TimeoutError as PoolTimeout, active_children, get_context
 from typing import Callable, NamedTuple, Optional
 
 import numpy as np
@@ -56,6 +56,12 @@ POLE_FEATURE_MAX_KM = 350.0
 POLE_AVOID_KM = 10.0
 # Degrees it stays inside the latitudes there are Kaguya heights for
 POLE_LAT_MARGIN_DEG = 2.0
+
+# A feature larger than this, in km, says too little of where a place is to name it
+NAMING_MAX_KM = 1200.0
+# A map is named after the feature alone this close to its middle, in km; farther
+# out the coordinates are added, or maps of two places in one sea would share a name
+NAMED_ALONE_KM = 100.0
 
 # Ends the name of a map that is not finished
 PART = ".part"
@@ -215,8 +221,14 @@ def heights_missing() -> bool:
 
 
 def _cached_downscale(path: str) -> Optional[int]:
+    """
+    The downscaled elevation map to use of those there are, the handiest first.
+    The coarse ones serve only where the map they were made from is gone: with
+    it there, a better one can be made.
+    """
     from moonrtx.data_loader import downscale_cache_available
-    return next((d for d in (2, 3, 4, 5, 6, 8) if downscale_cache_available(path, d)), None)
+    usable = (2, 1, 3) if os.path.isfile(path) else (2, 1, 3, 4, 5, 6, 8)
+    return next((d for d in usable if downscale_cache_available(path, d)), None)
 
 
 def load_heights(on_progress=None) -> Heights:
@@ -226,7 +238,6 @@ def load_heights(on_progress=None) -> Heights:
     """
     from moonrtx.data_loader import MOON_REFERENCE_RADIUS_M, load_elevation_data
     from moonrtx.main import DEFAULT_ELEVATION_FILE_LOCAL_PATH as path, check_elevation_file
-    # Of a map whose source was deleted, only what was cached from it is left
     downscale = _cached_downscale(path) or 2
     if not check_elevation_file(path, downscale, on_progress):
         raise LocalMapError("The LOLA elevation map is not present and could not be downloaded.\n"
@@ -238,13 +249,74 @@ def load_heights(on_progress=None) -> Heights:
     return Heights(path, downscale, factors, radius_scale, MOON_REFERENCE_RADIUS_M)
 
 
+def find_features(features: list, typed: str) -> list:
+    """
+    Features there are Kaguya heights for whose name has what was typed in it,
+    compared as MoonRTX's own Find does, so accents do not matter. One named
+    just so comes first, then those starting with it.
+    """
+    from moonrtx.renderer_dialogs import _search_key
+    typed = _search_key(typed)
+    found = [(_search_key(f.name), f) for f in features if abs(f.lat) < sampling.TILE_LAT_LIMIT]
+    found = [(key, f) for key, f in found if typed in key]
+    found.sort(key=lambda kf: (kf[0] != typed, not kf[0].startswith(typed), kf[0]))
+    return [f for _, f in found]
+
+
 def feature_at(features: list, lat: float, lon: float):
     """
-    The named crater, or other round feature, whose middle the place is in: the
-    one it is most nearly the centre of. None if there is none.
+    The smallest named feature the place is in, as MoonRTX's status bar has it,
+    or None. Only a round one fills the circle of its diameter, though: a rille
+    or a scarp is taken to run straight, the way its label does, and a sea or a
+    mountain range to be sure of its ground only towards the middle. And the
+    very middle of a crater is the crater's, whatever small thing lies there.
     """
     from moonrtx.shared_types import GeometryType
-    best, best_share = None, 0.5
+    best = _feature_around(features, lat, lon, 0.1)
+    if best is not None:
+        return best
+    for feature in features:
+        radius = feature.angular_radius
+        if (abs(feature.lat - lat) > radius or radius <= 0 or feature.diameter_km > NAMING_MAX_KM
+                or best is not None and best.diameter_km <= feature.diameter_km):
+            continue
+        away = distance_deg(feature.lat, feature.lon, lat, lon)
+        if away > radius:
+            continue
+        if feature.geometry_type is not GeometryType.CIRCULAR:
+            km = away / radius * feature.diameter_km / 2
+            if feature.geometry_type is GeometryType.LINEAR and feature.direction is not None:
+                here, middle = direction(lat, lon), direction(feature.lat, feature.lon)
+                north = direction(feature.lat + 90.0, feature.lon)
+                bearing = math.atan2(here @ np.cross(north, middle), here @ north)
+                aside = km * abs(math.sin(bearing - math.radians(feature.direction)))
+                if aside > max(10.0, feature.diameter_km / 8):
+                    continue
+            elif km > max(50.0, feature.diameter_km / 4):
+                continue
+        best = feature
+    return best
+
+
+def name_at(features: list, lat: float, lon: float) -> str:
+    """What to call a map of the place: the feature it is in, or its coordinates."""
+    feature = feature_at(features, lat, lon)
+    if feature is None:
+        return default_name(lat, lon)
+    share = distance_deg(lat, lon, feature.lat, feature.lon) / feature.angular_radius
+    if share * feature.diameter_km / 2 <= NAMED_ALONE_KM:
+        return feature.name
+    return f"{feature.name} {default_name(lat, lon)}"
+
+
+def _feature_around(features: list, lat: float, lon: float, within: float = 0.5):
+    """
+    The named crater, or other round feature, whose middle the place is in, that
+    being so much of its radius: the one it is most nearly the centre of. None
+    if there is none.
+    """
+    from moonrtx.shared_types import GeometryType
+    best, best_share = None, within
     for feature in features:
         if (feature.geometry_type is not GeometryType.CIRCULAR
                 or feature.diameter_km > POLE_FEATURE_MAX_KM or feature.angular_radius <= 0
@@ -321,10 +393,10 @@ def plan_map(heights: Heights, features: list, lat: float, lon: float, size_gib:
     if size_gib not in MAP_SIZES_GIB:
         raise LocalMapError("Map size must be one of: "
                             + ", ".join(map(str, MAP_SIZES_GIB)) + " GB.")
-    feature = feature_at(features, lat, lon)
+    feature = _feature_around(features, lat, lon)
     pole = choose_pole(heights, features, lat, lon, feature.angular_radius if feature else 0.0)
     if not name:
-        name = feature.name if feature else default_name(lat, lon)
+        name = name_at(features, lat, lon)
     width = size_gib * COLUMNS_PER_GIB
     return MapPlan(name, lat, lon, pole[0], pole[1], size_gib, heights.radius_m,
                    tiles_for(pole[0], pole[1], width, heights.radius_m))
@@ -364,9 +436,9 @@ def describe(plan: MapPlan) -> list:
     ]
 
 
-def _download_tiles(plan: MapPlan, progress: Progress, cancelled: threading.Event):
+def _download_tiles(todo: list, progress: Progress, cancelled: threading.Event, kind: str = ""):
+    """Download these tiles, each taking the place of its file, if it has one, once it is whole."""
     from moonrtx.main import _download_whole, _fetch_resuming
-    todo = missing_tiles(plan)
     if not todo:
         return
     os.makedirs(tiles_folder(), exist_ok=True)
@@ -380,7 +452,7 @@ def _download_tiles(plan: MapPlan, progress: Progress, cancelled: threading.Even
             total[index] = size if size > 0 else TILE_DOWNLOAD_MB * 1024 ** 2
             whole = sum(total.values()) + (len(todo) - len(total)) * TILE_DOWNLOAD_MB * 1024 ** 2
             have = sum(done.values())
-            progress(f"Downloading {len(todo)} tile{'s' if len(todo) > 1 else ''}: "
+            progress(f"Downloading {len(todo)} {kind}tile{'s' if len(todo) > 1 else ''}: "
                      f"{have / 1024 ** 2:,.0f} of {whole / 1024 ** 2:,.0f} MB", have / whole)
         url = TILES_URL.format(sampling.tile_name(index))
         _download_whole(tile_path(index), lambda part: _fetch_resuming(url, part, report),
@@ -400,14 +472,21 @@ def _download_tiles(plan: MapPlan, progress: Progress, cancelled: threading.Even
     if cancelled.is_set():
         raise Cancelled()
     if failed:
-        raise LocalMapError(f"Downloading the Kaguya tiles failed: {failed[0]}\n"
+        raise LocalMapError(f"Downloading the {kind}Kaguya tiles failed: {failed[0]}\n"
                             "What came is kept; try again to continue from there.")
 
 
 def _run(pool, work, jobs: list, text: str, progress: Progress, cancelled: threading.Event,
-         total: int, count=lambda result: 1):
-    """Have the pool do the jobs, saying how far it is, and stop it when the user does."""
-    done = 0
+         total: int, count=lambda result: 1) -> list:
+    """
+    Have the pool do the jobs, saying how far it is, and stop it when the user
+    does. Returns what the jobs did, in the order they were finished.
+    """
+    # The pool puts a new process in the place of one that died, but never does
+    # the job that one had, and would be waited for forever. None of them ends
+    # by itself before the work does
+    workers = active_children()
+    done, results = 0, []
     progress(text, 0.0)
     waiting = pool.imap_unordered(work, jobs)
     for _ in jobs:
@@ -419,9 +498,51 @@ def _run(pool, work, jobs: list, text: str, progress: Progress, cancelled: threa
                 result = waiting.next(timeout=0.5)
                 break
             except PoolTimeout:
-                continue
+                if any(worker.exitcode is not None for worker in workers):
+                    _abandon(pool)
+                    raise LocalMapError("One of the processes making the map was ended, most likely "
+                                        "because the computer ran out of memory.\n"
+                                        "Close other programs and try again.")
+        results.append(result)
         done += count(result)
         progress(text, done / total)
+    return results
+
+
+def _abandon(pool):
+    """
+    Stop a pool one of whose processes died. That one may have held a lock the
+    pool's own way of stopping waits for, so it is not waited for long.
+    """
+    stopping = threading.Thread(target=pool.terminate, daemon=True)
+    stopping.start()
+    stopping.join(3.0)
+    left = active_children()
+    for worker in left:
+        worker.terminate()
+    for worker in left:
+        worker.join(3.0)
+
+
+def _unpack_tiles(plan: MapPlan, work: str, progress: Progress, cancelled: threading.Event):
+    """Unpack the plan's tiles into the folder, downloading anew those found damaged."""
+    cores = os.cpu_count() or 1
+    todo, anew = sorted(plan.tiles), False
+    while todo:
+        jobs = [(tile_path(index), work, index, plan.tiles[index], max(1, cores // DECODERS))
+                for index in todo]
+        with SPAWN.Pool(min(DECODERS, len(jobs)), sampling.leave_ctrl_c) as pool:
+            results = _run(pool, sampling.decode_tile, jobs, "Unpacking tiles", progress,
+                           cancelled, len(jobs))
+        damaged = {index: problem for index, problem in results if problem is not None}
+        if damaged and anew:
+            index, problem = next(iter(damaged.items()))
+            raise LocalMapError(f"The tile {os.path.basename(tile_path(index))} cannot be read, though "
+                                f"it was just downloaded again ({problem}).\n"
+                                "The computer may be short of memory: close other programs and try again.")
+        todo, anew = sorted(damaged), True
+        # The damaged files stay until the new ones are here to replace them
+        _download_tiles(todo, progress, cancelled, "damaged ")
 
 
 def _raw_source(path: str) -> Optional[tuple]:
@@ -509,12 +630,9 @@ def create_map(plan: MapPlan, heights: Heights, progress: Progress,
             raise LocalMapError(f"Not enough disk space: {(kept + meanwhile) / GIB:.1f} GB needed, "
                                 f"{free / GIB:.1f} GB free.")
 
-        _download_tiles(plan, progress, cancelled)
+        _download_tiles(missing_tiles(plan), progress, cancelled)
         try:
-            jobs = [(tile_path(index), work, index, levels, max(1, cores // DECODERS))
-                    for index, levels in plan.tiles.items()]
-            with SPAWN.Pool(min(DECODERS, len(jobs)), sampling.leave_ctrl_c) as pool:
-                _run(pool, sampling.decode_tile, jobs, "Unpacking tiles", progress, cancelled, len(jobs))
+            _unpack_tiles(plan, work, progress, cancelled)
             progress("Joining tiles", 0.0)
             sampling.join_tiles(work, plan.tiles)
 
@@ -555,6 +673,8 @@ def create_map(plan: MapPlan, heights: Heights, progress: Progress,
             os.replace(part + ".json", os.path.splitext(path)[0] + ".json")
         except OSError as e:
             raise LocalMapError(f"The map could not be written: {e}") from e
+        except MemoryError as e:
+            raise LocalMapError("The computer ran out of memory. Close other programs and try again.") from e
         finally:
             for leftover in (part, part + ".json"):
                 try:

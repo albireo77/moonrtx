@@ -44,9 +44,11 @@ A separate tool makes elevation maps that show one area of the Moon in much fine
 
 `python -m moonrtx.SLDEM2015.local_maps_gui`  
 
-- Command line, where the area is given by its selenographic coordinates:
+- Command line, where the area is given by name or by its selenographic coordinates:
 
 `python -m moonrtx.SLDEM2015.local_maps --help`
+
+`python -m moonrtx.SLDEM2015.local_maps --feature Archimedes`
 
 `python -m moonrtx.SLDEM2015.local_maps --lat 29.72 --lon -3.99`
 

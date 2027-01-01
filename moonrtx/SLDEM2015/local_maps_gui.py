@@ -500,20 +500,14 @@ class LocalMapWindow(tk.Tk):
             self.choose(*values)
             self.view.center_on(max(-LAT_LIMIT, min(LAT_LIMIT, values[0])), values[1])
 
-    def _matching(self, typed: str) -> list:
-        """Features whose name has what was typed in it, those starting with it first."""
-        typed = typed.strip().casefold()
-        found = [f for f in self.features if typed in f.name.casefold() and abs(f.lat) < LAT_LIMIT]
-        return sorted(found, key=lambda f: (f.name.casefold() != typed,
-                                            not f.name.casefold().startswith(typed), f.name))
-
     def _list_names(self):
-        self.find["values"] = [f.name for f in self._matching(self.find.get())]
+        if self.features:
+            self.find["values"] = [f.name for f in builder.find_features(self.features, self.find.get())]
 
     def _on_find(self, _event=None):
         if self.busy or not self.features or not self.find.get().strip():
             return
-        found = self._matching(self.find.get())
+        found = builder.find_features(self.features, self.find.get())
         if not found:
             self.status.config(text=f"No feature between 60° S and 60° N is called {self.find.get().strip()}.")
             return
