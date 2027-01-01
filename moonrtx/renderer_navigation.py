@@ -686,13 +686,12 @@ class NavigationMixin:
         # Apply zoom by changing FOV
         new_fov = current_fov * zoom_factor
 
-        # Clamp FOV to reasonable range. The lower bound keeps the maximum zoom-in
-        # (relative to the ~4.2 degree default FOV of the camera at 30 Moon radii)
-        # similar to the previous 10-radii/1-degree setup. The wheel only stops
-        # at a bound, never jumps to it: Shift with the left button zooms past
-        # 0.3 degrees, and from there a notch either way used to throw the view
-        # back out to 0.3 at once
-        new_fov = max(min(0.3, current_fov), min(max(90, current_fov), new_fov))
+        # Clamp FOV to reasonable range. The lower bound is some 42 times the
+        # default view (~4.2 degrees for the camera at 30 Moon radii), a picture
+        # about 90 km tall. The wheel only stops at a bound, never jumps to it:
+        # Shift with the left button zooms past 0.1 degrees, and from there a
+        # notch either way would otherwise throw the view back out to 0.1 at once
+        new_fov = max(min(0.1, current_fov), min(max(90, current_fov), new_fov))
 
         self.rt._optix.set_camera_fov(new_fov)
 
