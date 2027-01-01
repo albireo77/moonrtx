@@ -24,6 +24,8 @@ GRID_STEPS = (0.5, 1.0, 2.0, 5.0, 10.0, 15.0, 30.0)
 # How much of the grid's white shows over the ground, and on the equator and the
 # zero meridian
 _GRID_SHARE, _GRID_MAIN_SHARE = 0.28, 0.6
+# How much of the tint is laid over the ground that finished maps cover
+_COVERED_SHARE = 0.25
 # How much of the ground shows through the margins the grid's degrees are written on
 _MARGIN_SHARE = 0.35
 # Relief is lit from the north-west, as maps are
@@ -175,13 +177,33 @@ class MoonView:
         cols, rows = np.meshgrid(cols.astype(np.float32), rows.astype(np.float32))
         return cv2.remap(image, cols, rows, cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP)
 
+    def _inside(self, circles: list, lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
+        """
+        Which pixels lie in any of the circles on the ground, each given by the
+        latitude and longitude of its middle and its radius in degrees. Along a
+        row, a circle takes in the longitudes up to so far either side of its middle.
+        """
+        inside = np.zeros((len(lat), len(lon)), dtype=bool)
+        sin_lat, cos_lat = np.sin(np.radians(lat)), np.cos(np.radians(lat))
+        for middle_lat, middle_lon, radius in circles:
+            sine, cosine = math.sin(math.radians(middle_lat)), math.cos(math.radians(middle_lat))
+            reach = (math.cos(math.radians(radius)) - sin_lat * sine) / (cos_lat * cosine)
+            rows = np.flatnonzero(reach <= 1.0)
+            if rows.size:
+                rows = slice(rows[0], rows[-1] + 1)
+                away = np.abs((lon - middle_lon + 180.0) % 360.0 - 180.0)
+                inside[rows] |= away <= np.degrees(np.arccos(np.clip(reach[rows], -1.0, 1.0)))[:, None]
+        return inside
+
     def render(self, quick: bool = False, grid: tuple = ((), ()), grid_width: int = 1,
-               margins: tuple = (0, 0)) -> np.ndarray:
+               margins: tuple = (0, 0), covered: tuple = (), tint: tuple = (255, 255, 255)) -> np.ndarray:
         """
         The view as rows of RGB bytes. Past the latitudes shown it is dark.
         Drawn quickly, a close view has its relief from the thinned heights.
         The grid is as grid() gives it, its lines that many pixels wide,
         and the margins, at the left and at the bottom, are darkened for its degrees.
+        The ground in any of the circles covered (see _inside) is tinted, evenly
+        where they overlap.
         """
         lon, _ = self._at(np.arange(self.width) + 0.5, 0.0)
         _, y = self._at(0.0, np.arange(self.height) + 0.5)
@@ -207,6 +229,10 @@ class MoonView:
             light = ((-east * _LIGHT[0] - north * _LIGHT[1] + _LIGHT[2])
                      / np.sqrt(east * east + north * north + 1.0))
             picture *= np.clip(light / _LIGHT[2], 0.15, 1.7)[..., None]
+
+        if covered:
+            inside = self._inside(covered, lat, lon)
+            picture[inside] += (np.array(tint, dtype=np.float32) - picture[inside]) * _COVERED_SHARE
 
         lats, lons = grid
         for value, rows in [(v, True) for v in lats] + [(v, False) for v in lons]:

@@ -19,6 +19,7 @@ import re
 import shutil
 import subprocess
 import threading
+import time
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor, wait
 from multiprocessing import TimeoutError as PoolTimeout, active_children, get_context
@@ -98,6 +99,32 @@ class Heights(NamedTuple):
         return (factors * self.radius_scale - 1.0) * self.radius_m
 
 
+def _fine_radius_km(width: int, radius_m: float) -> float:
+    """How far from a map's pole its rows' samples are no farther apart than the rows."""
+    return math.asin(min(width / (2 * MAP_HEIGHT), 1.0)) * radius_m / 1000.0
+
+
+class FinishedMap(NamedTuple):
+    """A local map made before, as the .json beside it tells of it."""
+    path: str
+    name: str
+    lat: float
+    lon: float
+    pole_lat: float
+    pole_lon: float
+    width: int
+    radius_m: float
+    made: float                 # when it was written, as os.path.getmtime gives it
+
+    @property
+    def size_gib(self) -> float:
+        return self.width / COLUMNS_PER_GIB
+
+    @property
+    def fine_radius_km(self) -> float:
+        return _fine_radius_km(self.width, self.radius_m)
+
+
 class MapPlan(NamedTuple):
     """What a map will be, worked out before anything is downloaded."""
     name: str
@@ -119,9 +146,7 @@ class MapPlan(NamedTuple):
 
     @property
     def fine_radius_km(self) -> float:
-        """How far from the pole a row's samples are no farther apart than the rows."""
-        sine = self.row_spacing_m * self.width / (2 * math.pi * self.radius_m)
-        return math.asin(min(sine, 1.0)) * self.radius_m / 1000.0
+        return _fine_radius_km(self.width, self.radius_m)
 
     @property
     def pole_distance_km(self) -> float:
@@ -418,17 +443,20 @@ def disk_needed(plan: MapPlan) -> tuple:
             _unpacked_bytes(plan))
 
 
+def _kaguya_reach_km(radius_m: float) -> float:
+    return math.radians(sampling.KAGUYA_REACH_DEG - sampling.KAGUYA_FADE_DEG) * radius_m / 1000
+
+
 def describe(plan: MapPlan) -> list:
     """What the plan means for the user, a line to each thing."""
     to_fetch = len(missing_tiles(plan))
     kept, meanwhile = disk_needed(plan)
-    reach_km = math.radians(sampling.KAGUYA_REACH_DEG - sampling.KAGUYA_FADE_DEG) * plan.radius_m / 1000
     return [
         f"Place: {plan.name}, {place_text(plan.lat, plan.lon)}",
         f"Map's pole: {place_text(plan.pole_lat, plan.pole_lon)}, "
         f"{plan.pole_distance_km:.0f} km from the place",
         f"Heights {plan.row_spacing_m:.0f} m apart or closer: within {plan.fine_radius_km:.0f} km of the pole",
-        f"SLDEM2015 heights: within {reach_km:.0f} km of the pole",
+        f"SLDEM2015 heights: within {_kaguya_reach_km(plan.radius_m):.0f} km of the pole",
         f"Tiles: {len(plan.tiles)}, "
         + (f"{to_fetch} to download, about {to_fetch * TILE_DOWNLOAD_MB:,} MB" if to_fetch
            else "all downloaded before"),
@@ -721,4 +749,59 @@ def _finish(part: str, heights: Heights):
 
 def map_exists(plan: MapPlan) -> bool:
     return os.path.isfile(os.path.join(data_folder(), plan.file_name))
+
+
+def finished_maps(radius_m: float) -> list:
+    """
+    The local maps in the data folder, whatever they are named. Only the small
+    .json files are read; how wide a map is, is told by the size of its file.
+    """
+    found = []
+    folder = data_folder()
+    try:
+        names = sorted(os.listdir(folder))
+    except OSError:
+        return found
+    for name in names:
+        if not name.endswith(".json"):
+            continue
+        stem = os.path.join(folder, name[:-len(".json")])
+        try:
+            size, made = os.path.getsize(stem + ".npy"), os.path.getmtime(stem + ".npy")
+            with open(stem + ".json", encoding="utf-8") as f:
+                meta = json.load(f)
+            # The downscaled ordinary maps have a .json too, but no pole in it
+            pole_lat, pole_lon = float(meta["pole_lat"]), float(meta["pole_lon"])
+            found.append(FinishedMap(
+                stem + ".npy", str(meta.get("name") or os.path.basename(stem)),
+                float(meta.get("lat", pole_lat)), float(meta.get("lon", pole_lon)),
+                pole_lat, pole_lon, size // (4 * MAP_HEIGHT), radius_m, made))
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return found
+
+
+def map_covering(maps: list, lat: float, lon: float) -> Optional[FinishedMap]:
+    """The map that has the place deepest within its finest detail, or None."""
+    def room_km(made: FinishedMap) -> float:
+        away = math.radians(distance_deg(lat, lon, made.pole_lat, made.pole_lon))
+        return made.fine_radius_km - away * made.radius_m / 1000.0
+    best = max(maps, key=room_km, default=None)
+    return best if best is not None and room_km(best) >= 0 else None
+
+
+def describe_finished(made: FinishedMap) -> list:
+    """What there is to say of a finished map, a line to each thing."""
+    return [
+        f"Your map {finished_text(made)}",
+        f"Map's pole: {place_text(made.pole_lat, made.pole_lon)}",
+        f"Heights {math.pi * made.radius_m / MAP_HEIGHT:.0f} m apart or closer: "
+        f"within {made.fine_radius_km:.0f} km of the pole",
+        f"SLDEM2015 heights: within {_kaguya_reach_km(made.radius_m):.0f} km of the pole",
+    ]
+
+
+def finished_text(made: FinishedMap) -> str:
+    """A finished map in a few words: Archimedes, 6 GB, made 2026-12-28."""
+    return f"{made.name}, {made.size_gib:g} GB, made {time.strftime('%Y-%m-%d', time.localtime(made.made))}"
 

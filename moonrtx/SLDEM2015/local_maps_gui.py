@@ -17,7 +17,7 @@ import urllib.error
 from tkinter import font as tkfont, messagebox, ttk
 
 import numpy as np
-from PIL import Image, ImageTk
+from PIL import Image, ImageColor, ImageTk
 
 from moonrtx.SLDEM2015 import builder
 from moonrtx.SLDEM2015.sampling import KAGUYA_FADE_DEG, KAGUYA_REACH_DEG
@@ -33,13 +33,18 @@ COLOR_FILE_BYTES = 518_090_428
 TIFF_STARTS = (b"II*\0", b"MM\0*", b"II+\0", b"MM\0+")
 
 MARK_COLOR = "#ffd27f"          # as MoonRTX's own measuring line
+MADE_COLOR = "#8ed0f3"          # the maps made before
+NAME_GROUND_SHARE = 0.45        # how much of the ground shows through behind their names
 NAME_COLOR = "#ffffff"
 GRID_COLOR = "#ffffff"
 GRID_APART = "55p"              # the least between two of the grid's lines
 # Said under the plan, while the circles are on the map
 CIRCLES_TEXT = ("\n\nSolid circle: the finest detail, heights 83 m apart or closer.\n"
                 "Dashed circle: SLDEM2015 heights end here, LOLA's follow.\n"
-                "Both are centered on the map's pole, not on the cross.")
+                "Both are centered on the map's pole, not on the place.")
+USE_TEXT = "In MoonRTX, choose it as the elevation file and set Elevation downscale to 1:"
+DOT_RADIUS = "3p"               # of the dot a finished map is marked with
+DOT_REACH = "6p"                # how near to it the pointer has to be
 MOVED_PIXELS = 4                # a press that moves no farther than this is a click
 SETTLE_MS = 200                 # after the last move, the view is drawn in full
 # The features named on the map; the rest are named under it, by the pointer
@@ -99,6 +104,8 @@ class LocalMapWindow(tk.Tk):
         self.seas = []
         self.place = None               # (latitude, longitude) chosen
         self.plan = None
+        self.maps = []                  # those made before (builder.FinishedMap)
+        self.selected = None            # the one of them clicked, instead of a plan
         self.name_typed = False         # whether the name is the user's own
         self.asked = 0                  # counts plans asked for, to drop overtaken ones
         self.busy = False               # a map is being made
@@ -160,7 +167,8 @@ class LocalMapWindow(tk.Tk):
 
         tk.Label(side, justify=tk.LEFT, wraplength=wrap,
                  text="Click a place on the map, find it by name, or type its coordinates. "
-                      "Drag moves the map, the wheel zooms."
+                      "Drag moves the map, the wheel zooms. Blue dots are the maps you have, "
+                      "blue ground is what they show in the finest detail."
                  ).grid(row=0, column=0, columnspan=2, sticky=tk.W, pady=(0, 8))
 
         def row(number, text, widget):
@@ -318,8 +326,16 @@ class LocalMapWindow(tk.Tk):
             text=f"{size} GB suits this computer's {memory / 1024:.0f} GB graphics card at Full HD."
             if memory else "The graphics card's memory is unknown. 6 GB suits a card with 8 GB.")
         self.status.config(text="")
+        self._list_maps()
         self._redraw()
         self._on_coordinates()              # typed while loading
+
+    def _list_maps(self):
+        """Look again at which maps there are. One deleted meanwhile is selected no more."""
+        self.maps = builder.finished_maps(self.heights.radius_m)
+        if self.selected is not None and self.selected not in self.maps:
+            self._deselect()
+            self.details.config(text="")
 
     # ---- the map on the screen ----
 
@@ -343,17 +359,27 @@ class LocalMapWindow(tk.Tk):
     def _draw(self, moving: bool):
         self.draw_id = None
         grid = self.view.grid(self.winfo_fpixels(GRID_APART))
+        covered = [(made.pole_lat, made.pole_lon, math.degrees(made.fine_radius_km / KM_PER_RADIAN))
+                   for made in self.maps]
         picture = self.view.render(moving, grid, max(1, round(self.winfo_fpixels("0.75p"))),
-                                   self.margins)
+                                   self.margins, covered, ImageColor.getrgb(MADE_COLOR))
+        self.canvas.delete("over")
+        taken = []                          # boxes written in, which nothing else may cover
+        for left, top, right, bottom in self._draw_maps(taken):
+            # Darkened, the ground of a crater's rays being nearly as bright as the name on it
+            behind = picture[max(0, top):bottom, max(0, left):right]
+            behind[:] = behind * NAME_GROUND_SHARE
+        self._draw_names(grid, taken)
+        self._draw_marks()
         # Kept, or Tk's picture goes with it
         self.photo = ImageTk.PhotoImage(Image.fromarray(picture), master=self)
         self.canvas.itemconfig(self.image_item, image=self.photo)
-        self.canvas.delete("over")
-        self._draw_names(grid)
-        self._draw_marks()
 
     def _write(self, x: float, y: float, text: str, color: str, taken: list):
-        """Write on the map, moved to be whole in view, unless it would cover what is written."""
+        """
+        Write on the map, moved to be whole in view, unless it would cover what
+        is written. Returns the box it is in, or None when it was left out.
+        """
         item = self.canvas.create_text(x, y, text=text, fill=color, tags="over")
         box = self.canvas.bbox(item)
         dx = max(0, -box[0]) - max(0, box[2] - self.view.width)
@@ -362,12 +388,30 @@ class LocalMapWindow(tk.Tk):
         box = (box[0] + dx, box[1] + dy, box[2] + dx, box[3] + dy)
         if any(box[0] < b[2] and box[2] > b[0] and box[1] < b[3] and box[3] > b[1] for b in taken):
             self.canvas.delete(item)
-        else:
-            taken.append(box)
+            return None
+        taken.append(box)
+        return box
 
-    def _draw_names(self, grid: tuple):
+    def _draw_maps(self, taken: list) -> list:
+        """
+        A dot to each map made before, and its name where there is room for it.
+        Returns the boxes of the names.
+        """
+        r = self.winfo_fpixels(DOT_RADIUS)
+        below = r + tkfont.nametofont("TkDefaultFont").metrics("linespace") / 2
+        # The one selected first, for its name to be the one that is written
+        named = []
+        for made in sorted(self.maps, key=lambda m: m != self.selected):
+            x, y = map(float, self.view.pixel(made.lat, made.lon))
+            if 0 < x < self.view.width and 0 < y < self.view.height:
+                self.canvas.create_oval(x - r, y - r, x + r, y + r, fill=MADE_COLOR, width=0, tags="over")
+                taken.append((x - r, y - r, x + r, y + r))
+                named.append((x, y, made.name))
+        boxes = [self._write(x, y + below + 1, name, MADE_COLOR, taken) for x, y, name in named]
+        return [box for box in boxes if box is not None]
+
+    def _draw_names(self, grid: tuple, taken: list):
         """Names of the maria in view, the largest first, and the degrees of the grid's lines."""
-        taken = []
         for sea in self.seas:
             x, y = self.view.pixel(sea.lat, sea.lon)
             if 0 < x < self.view.width and 0 < y < self.view.height:
@@ -381,15 +425,20 @@ class LocalMapWindow(tk.Tk):
                         degrees_text(lon, "E", "W"), GRID_COLOR, taken)
 
     def _draw_marks(self):
-        """The place chosen, and the ground its map would show in detail."""
+        """
+        The place chosen, and the ground its map would show in detail - or that
+        the finished map selected does, whose place has its dot already.
+        """
         if self.place is None:
             return
-        plan = self.plan
-        if plan is not None:
-            fine = math.degrees(plan.fine_radius_km / KM_PER_RADIAN)
-            self._draw_circle(plan.pole_lat, plan.pole_lon, fine, width=2)
-            self._draw_circle(plan.pole_lat, plan.pole_lon, KAGUYA_REACH_DEG - KAGUYA_FADE_DEG,
-                              dash=(4, 4))
+        shown, color = (self.plan, MARK_COLOR) if self.selected is None else (self.selected, MADE_COLOR)
+        if shown is not None:
+            fine = math.degrees(shown.fine_radius_km / KM_PER_RADIAN)
+            self._draw_circle(shown.pole_lat, shown.pole_lon, fine, fill=color, width=2)
+            self._draw_circle(shown.pole_lat, shown.pole_lon, KAGUYA_REACH_DEG - KAGUYA_FADE_DEG,
+                              fill=color, dash=(4, 4))
+        if self.selected is not None:
+            return
         x, y = self.view.pixel(*self.place)
         arm = self.winfo_fpixels("8p")
         for dx, dy in ((arm, 0), (0, arm)):
@@ -408,7 +457,7 @@ class LocalMapWindow(tk.Tk):
                 run += [x[i], y[i]]
                 continue
             if len(run) >= 4:
-                self.canvas.create_line(*run, fill=MARK_COLOR, tags="over", **style)
+                self.canvas.create_line(*run, tags="over", **style)
             run = [x[i], y[i]] if i < len(x) and inside[i] else []
 
     def _on_resize(self, event):
@@ -434,6 +483,10 @@ class LocalMapWindow(tk.Tk):
         press, self.press = self.press, None
         if press is None or press[4]:
             return
+        made = self._map_at(event.x, event.y)
+        if made is not None:
+            self.select_map(made)
+            return
         place = self.view.place(event.x, event.y)
         if place is not None:
             self.choose(*place)
@@ -442,7 +495,31 @@ class LocalMapWindow(tk.Tk):
         self.view.zoom(ZOOM_STEP if closer else 1 / ZOOM_STEP, event.x, event.y)
         self._redraw(moving=True)
 
+    def _map_at(self, x: float, y: float):
+        """
+        The finished map a click there selects: the nearest dot's, or, where the
+        one selected is among several that close together, the next of them.
+        """
+        reach, near = self.winfo_fpixels(DOT_REACH), []
+        for made in self.maps:
+            at = self.view.pixel(made.lat, made.lon)
+            away = math.hypot(at[0] - x, at[1] - y)
+            if away <= reach:
+                near.append((away, made.path, made))
+        if not near:
+            return None
+        if self.selected is not None:
+            paths = sorted(path for _, path, _ in near)
+            if self.selected.path in paths:
+                following = paths[(paths.index(self.selected.path) + 1) % len(paths)]
+                return next(made for _, path, made in near if path == following)
+        return min(near)[2]
+
     def _on_motion(self, event):
+        made = self._map_at(event.x, event.y)
+        if made is not None:
+            self.under.config(text=f"Your map {builder.finished_text(made)}")
+            return
         place = self.view.place(event.x, event.y)
         if place is None:
             self.under.config(text="")
@@ -456,6 +533,7 @@ class LocalMapWindow(tk.Tk):
         """Take a place as the one the map is to be of."""
         if self.busy:
             return
+        self._deselect()
         # Two decimals are 300 m, and what the boxes show is what is used
         self.place = (round(lat, 2), round(lon, 2))
         self.plan = None
@@ -464,6 +542,33 @@ class LocalMapWindow(tk.Tk):
         self._set_entry(self.name, "")
         self._replan()
         self._redraw()
+
+    def select_map(self, made):
+        """Show a finished map: the ground it covers, and where its file is."""
+        if self.busy:
+            return
+        if not os.path.isfile(made.path):       # deleted since the maps were listed
+            self._list_maps()
+            self._redraw()
+            return
+        self.asked += 1                         # a plan still being worked out is not wanted now
+        self.plan, self.selected = None, made
+        self.place = (round(made.lat, 2), round(made.lon, 2))
+        self._show_coordinates()
+        self.name_typed = True
+        self._set_entry(self.name, made.name)
+        self.create_btn.config(state=tk.DISABLED)
+        self.details.config(text="\n".join(builder.describe_finished(made)) + CIRCLES_TEXT)
+        self.status.config(text=USE_TEXT)
+        self._show_result(made.path)
+        self._redraw()
+
+    def _deselect(self):
+        """Leave the finished map selected, if one is, and take its file's path away."""
+        if self.selected is not None:
+            self.selected = None
+            self.status.config(text="")
+            self._show_result("")
 
     @staticmethod
     def _set_entry(entry: tk.Entry, text: str):
@@ -532,6 +637,7 @@ class LocalMapWindow(tk.Tk):
         """Work the map out anew for the place and the size, off this thread."""
         if self.place is None or self.heights is None or self.busy:
             return
+        self._deselect()                    # another size of it is a new map
         self.asked += 1
         asked, (lat, lon), size = self.asked, self.place, int(self.size.get().split()[0])
         self.create_btn.config(state=tk.DISABLED)
@@ -543,10 +649,14 @@ class LocalMapWindow(tk.Tk):
         if asked != self.asked:
             return                          # another place was chosen meanwhile
         self.plan = plan
+        self._list_maps()
         if error is not None:
             self.details.config(text=str(error))
         else:
-            self.details.config(text="\n".join(builder.describe(plan)[1:]) + CIRCLES_TEXT)
+            made = builder.map_covering(self.maps, plan.lat, plan.lon)
+            covered = (f"Your map {made.name} ({made.size_gib:g} GB) already shows this place "
+                       "in the finest detail.\n\n" if made is not None else "")
+            self.details.config(text=covered + "\n".join(builder.describe(plan)[1:]) + CIRCLES_TEXT)
             if not self.name_typed:
                 self._set_entry(self.name, plan.name)
             self.create_btn.config(state=tk.NORMAL)
@@ -592,8 +702,7 @@ class LocalMapWindow(tk.Tk):
             self.status.config(text="The map was not made.")
             messagebox.showerror("Error", str(error), parent=self)
         else:
-            self.status.config(text="The map is ready. In MoonRTX, choose it as the elevation file "
-                                    "and set Elevation downscale to 1:")
+            self.status.config(text="The map is ready. " + USE_TEXT)
             self._show_result(path)
         self._replan()                      # there may be fewer tiles to download now
 
