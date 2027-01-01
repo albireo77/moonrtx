@@ -131,8 +131,8 @@ The finished map is saved in `moonrtx/data`. Load it with `--elevation-file` and
 **Hold left Ctrl + drag left mouse button** - Measure distance and elevation difference on Moon surface  
 **Hold right Ctrl + drag left mouse button** - Show Elevation and Illumination profile along the line  
 **Hold Ctrl + drag right mouse button** - Show the rectangle's topography in 3-D  
-**Hold left Shift + left mouse button and drag up/down** - Zoom out/in (more reliable)  
-**Mouse wheel up/down** - Zoom in/out (less reliable)  
+**Mouse wheel up/down** - Zoom in/out in steps, up to about 40x  
+**Hold left Shift + drag left mouse button up/down** - Zoom out/in smoothly, with no limit  
 
 ## Videos
 **Sunrise over Montes Apenninus (using time stepping i.e. holding down W key)**
