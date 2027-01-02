@@ -2078,6 +2078,14 @@ def run_renderer(dt_local: datetime,
     moon_renderer.rt._gui_pressed_right = custom_pressed_right
     moon_renderer.rt._gui_released_right = custom_released_right
 
+    # The camera stays selected: PlotOptiX selects the object under a double
+    # click, and the mouse would then turn and move the Moon instead of the
+    # view. The second press of a double click is no press of its own either,
+    # as it never was: a click taking a name off (see name_feature_at) would
+    # undo the one just before it
+    moon_renderer.rt._gui_doubleclick_left = lambda event: None
+    moon_renderer.rt._gui_doubleclick_right = lambda event: None
+
     # Override camera pan/tilt (right mouse drag, no modifier keys): the built-in
     # handler rotates by fixed angles per pixel, which is far too sensitive with a
     # narrow FOV. pan_tilt_view scales the rotation to the current FOV instead.
