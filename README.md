@@ -32,6 +32,11 @@ where `--color-downscale` (1, 2, 4 or 8) decodes the color map at that fraction 
 
 `python -m moonrtx.main --init-view "2025-03-07T19.53.00+01.00_lat+50.000000_lon+20.000000_viewSNEW_par1_camAAAAAAAAyMIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIA_F6dJQA"`  
 where `--init-view` parameter value is taken from the screenshot default filename
+
+`python -m moonrtx.main --preset moonrtx/presets/london.json`
+
+`python -m moonrtx.main --preset moonrtx/presets/london.json --time now --brightness 150`  
+where `--preset` is the path to a preset file saved in the GUI launcher. No other parameter is required with it, and any that is present takes precedence over the value in the preset.
 - GUI launcher:
 
 `python -m moonrtx.main_gui_launcher`

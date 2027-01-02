@@ -1,4 +1,5 @@
 import argparse
+import json
 import os
 import re
 import sys
@@ -55,19 +56,85 @@ DEFAULT_COLOR_FILE_SIZE_BYTES = DEFAULT_COLOR_FILE_SIZE_MB * 1024**2
 
 MOON_FEATURES_FILE_LOCAL_PATH = os.path.join(DATA_DIRECTORY_PATH, "moon_features.csv")
 
-def parse_args():
+def _preset_coordinate(settings: dict, axis: str) -> Optional[float]:
+    """
+    A preset's latitude ("lat") or longitude ("lon") as the launcher reads it:
+    signed degrees, or None when its boxes were left empty.
+    """
+    def box(part: str) -> str:
+        return str(settings.get(f"{axis}_{part}", "")).strip()
 
+    if settings.get("coord_mode") == "sexagesimal":
+        if not box("deg"):
+            return None
+        degrees, minutes, seconds = int(box("deg")), int(box("min") or 0), float(box("sec") or 0)
+        if degrees < 0 or not 0 <= minutes <= 59 or not 0 <= seconds <= 60:
+            raise ValueError(f"{degrees}° {minutes}' {seconds}\" is not a valid angle")
+        value = round(degrees + minutes / 60.0 + seconds / 3600.0, 4)
+    else:
+        if not box("decimal"):
+            return None
+        value = float(box("decimal"))
+        if value < 0:
+            raise ValueError(f"{value} is negative, which the N/S and E/W boxes are there to say")
+    return -value if settings.get(f"{axis}_dir") in ("S", "W") else value
+
+
+def preset_args(preset_file: str, given: set) -> list:
+    """
+    A preset saved by the launcher, as the command line arguments that say the
+    same. What is in given, the names of the parameters typed on the command
+    line, is left out, as is anything the preset lacks or has empty.
+
+    Raises OSError when the file cannot be read, and ValueError when it is not
+    a preset or a coordinate in it is not one.
+    """
+    with open(preset_file, "r", encoding="utf-8") as f:
+        settings = json.load(f)
+    if not isinstance(settings, dict):
+        raise ValueError("it is not a preset")
+
+    values = {name: settings.get(name) for name in (
+        "time", "timezone", "elevation_file", "color_file", "downscale", "color_downscale",
+        "brightness", "gamma", "time_step_minutes", "init_view_orientation", "init_view")}
+    # Presets from before the field was renamed call it altitude
+    values["elevation"] = settings.get("elevation", settings.get("altitude"))
+    # A view to restore brings a place of its own, and the boxes may hold anything
+    if not values["init_view"] and "init_view" not in given:
+        for axis, name in (("lat", "latitude"), ("lon", "longitude")):
+            if axis not in given:
+                try:
+                    values[axis] = _preset_coordinate(settings, axis)
+                except ValueError as e:
+                    raise ValueError(f"its {name} cannot be used: {e}") from e
+
+    arguments = [f"--{name.replace('_', '-')}={str(value).strip()}" for name, value in values.items()
+                 if name not in given and value is not None and str(value).strip()]
+    arguments += [f"--{name.replace('_', '-')}" for name in ("parallactic_mode", "no_stars", "fullscreen")
+                  if settings.get(name)]
+    return arguments
+
+
+def parse_args():
+    """
+    The command line, with what it leaves out taken from the --preset file if
+    one is named, and from the defaults after that. The names of the parameters
+    really typed are in `given`.
+    """
     parser = argparse.ArgumentParser(
         description=f"{APP_NAME} - ray-traced Moon observatory",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter
     )
     
+    parser.add_argument("--preset", type=str, default=None,
+                        help="Path to a preset file saved by the GUI launcher. No other parameter is required with it, "
+                             "and any that is present takes precedence over the value in the preset.")
     parser.add_argument("--lat", type=float, default=None,
                         help="Observer latitude in degrees. Examples: 50.0614 (Cracow, Poland), -34.6131 (Buenos Aires, Argentina). "
-                             "Mandatory parameter unless --init-view is used.")
+                             "Mandatory parameter unless --init-view or --preset is used.")
     parser.add_argument("--lon", type=float, default=None,
                         help="Observer longitude in degrees. Examples: 19.9365 (Cracow, Poland), -58.3772 (Buenos Aires, Argentina). "
-                             "Mandatory parameter unless --init-view is used.")
+                             "Mandatory parameter unless --init-view or --preset is used.")
     parser.add_argument("--elevation", type=int, default=0,
                         help="Observer elevation above sea level in meters. Examples: 0 (sea level), 219 (Cracow, Poland).")
     parser.add_argument("--time", type=str, default="now",
@@ -105,7 +172,24 @@ def parse_args():
                              "position along with observation time and location of the moment it was saved. ")
     parser.add_argument("--init-view-orientation", type=str, default=VIEW_ORIENTATION_NSWE,
                         help=f"View orientation for specific telescope type (e.g. {VIEW_ORIENTATION_SNEW} for refractor). Valid values: {', '.join(VIEW_ORIENTATIONS)}. ")
-    return parser.parse_args()
+
+    # argparse fills in a default only where there is no value yet, so what is
+    # still absent after this was not typed
+    absent = object()
+    typed = parser.parse_args(namespace=argparse.Namespace(
+        **{name: absent for name in vars(parser.parse_args([]))}))
+    given = {name for name, value in vars(typed).items() if value is not absent}
+
+    arguments = []
+    if "preset" in given:
+        try:
+            arguments = preset_args(typed.preset, given)
+        except (OSError, ValueError) as e:
+            print(f"Cannot use preset {typed.preset}: {e}")
+            sys.exit(1)
+    args = parser.parse_args(arguments + sys.argv[1:])
+    args.given = given
+    return args
 
 class _DownloadProgress:
     """
@@ -482,6 +566,17 @@ def date_problem(dt_local: datetime) -> Optional[str]:
             f"{SKYFIELD_MOON_FRAME_END_UTC.year - 1}: the Moon data {APP_NAME} comes "
             f"with covers only those years.")
 
+def start_time(time: str, zone) -> datetime:
+    """The moment --time names, on the clock of zone; ends the program if it names none."""
+    if time == "now":
+        return datetime.now(zone)
+    dt_local, error = get_date_time_local(time, zone)
+    if error is not None:
+        print(f"Incorrect time: {error}")
+        sys.exit(1)
+    return dt_local
+
+
 def main():
 
     make_dpi_aware()
@@ -511,14 +606,21 @@ def main():
         init_view_orientation = init_view.view_orientation
         parallactic_mode = init_view.parallactic_mode
         initial_camera = init_view.camera
+        # A view typed on the command line says all of this itself. One out of a
+        # preset gives way, as the rest of the preset does, to what was typed
+        if "init_view" not in args.given:
+            if "time" in args.given:
+                dt_local = start_time(args.time, timezone)
+            if "lat" in args.given:
+                lat = args.lat
+            if "lon" in args.given:
+                lon = args.lon
+            if "init_view_orientation" in args.given:
+                init_view_orientation = args.init_view_orientation.upper()
+            if "parallactic_mode" in args.given:
+                parallactic_mode = args.parallactic_mode
     else:
-        if args.time == "now":
-            dt_local = datetime.now(timezone)
-        else:
-            dt_local, error = get_date_time_local(args.time, timezone)
-            if error is not None:
-                print(f"Incorrect time: {error}")
-                sys.exit(1)
+        dt_local = start_time(args.time, timezone)
         if lat is None:
             print("Error: --lat parameter is mandatory.")
             sys.exit(1)
