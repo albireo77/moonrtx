@@ -235,25 +235,30 @@ class StatusMixin:
     # The Moon is in the Earth's shadow only near full, where the Sun stands
     # some 178 to 180 degrees from it; below this nothing is worked out
     ECLIPSE_READOUT_ELONGATION = 170.0
+    # And it covers some of the Sun only when their centres are some half a
+    # degree apart or less; above this nothing is worked out
+    SOLAR_ECLIPSE_READOUT_ELONGATION = 1.0
 
     def _update_info_eclipse(self):
         """
         Two more rows at the top of the ephemeris panel while the Moon is in
-        the Earth's shadow - the kind of eclipse, and its magnitude as the
-        tables give it - and none otherwise, so the panel is its usual size
-        on every other night. At the top because the panel stands on the
-        foot of the picture and grows upwards: added there, they leave every
-        other row where it was as they come and go.
+        the Earth's shadow, or covers some of the Sun in the observer's sky -
+        the kind of eclipse, and its magnitude as the tables give it - and none
+        otherwise, so the panel is its usual size at any other time. At the top
+        because the panel stands on the foot of the picture and grows upwards:
+        added there, they leave every other row where it was as they come and go.
         """
         labels = getattr(self, "_info_eclipse_labels", None)
         if labels is None or self.moon_ephem is None:
             return
         eclipse = None
-        if self.moon_ephem.elongation > self.ECLIPSE_READOUT_ELONGATION:
-            try:
+        try:
+            if self.moon_ephem.elongation > self.ECLIPSE_READOUT_ELONGATION:
                 eclipse = astro.eclipse_at(self.dt_local)
-            except ValueError:
-                eclipse = None
+            elif self.moon_ephem.elongation < self.SOLAR_ECLIPSE_READOUT_ELONGATION:
+                eclipse = astro.solar_eclipse_at(self.dt_local)
+        except ValueError:
+            eclipse = None
         if eclipse is None:
             for label in labels:
                 label.pack_forget()
@@ -771,7 +776,8 @@ class StatusMixin:
                         if var is self._info_alt_var:
                             self._info_alt_label = label
                     # The eclipse's two rows, made now and put in the panel only
-                    # while the Moon is in the Earth's shadow (_update_info_eclipse)
+                    # while there is an eclipse of the Moon or the Sun
+                    # (_update_info_eclipse)
                     self._info_eclipse_kind_var = tk.StringVar()
                     self._info_eclipse_magnitude_var = tk.StringVar()
                     self._info_eclipse_labels = tuple(

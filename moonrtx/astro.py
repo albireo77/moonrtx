@@ -1243,6 +1243,29 @@ def _sun_covered(t) -> tuple:
             sun.altaz()[0].degrees)
 
 
+def _solar_kind_here(separation: float, sun: float, moon: float) -> str:
+    """What an eclipse of the Sun is at a moment in the observer's sky, from the radii and separation."""
+    if separation > abs(moon - sun):
+        return "Partial"
+    return "Total" if moon >= sun else "Annular"
+
+
+def solar_eclipse_at(when_local: datetime) -> dict:
+    """
+    The solar eclipse the observer has in the sky at a moment, or None when
+    there is none, or the Sun is down: "kind" ("Partial", "Annular" or "Total")
+    and "magnitude" - the share of the Sun's diameter hidden - both as they are
+    at that moment.
+    """
+    t = _timescale.from_datetime(_validate_supported_datetime(when_local))
+    separation, sun, moon, sun_alt = (float(x) for x in _sun_covered(t))
+    # A hair of leeway, for the finder to lead to the very moment of sunset
+    if separation >= sun + moon or sun_alt < _SUNRISE_DEGREES - 0.01:
+        return None
+    return {"kind": _solar_kind_here(separation, sun, moon),
+            "magnitude": (sun + moon - separation) / (2 * sun)}
+
+
 def _covered_share(separation: float, sun: float, moon: float) -> float:
     """The share of the Sun's disk the Moon's hides, from their radii and separation."""
     if separation >= sun + moon:
@@ -1303,13 +1326,10 @@ def _solar_eclipse_here(dts: list) -> dict:
         return None
     best = max(seen, key=lambda k: depth[k])
     separation, sun, moon = float(separations[best]), float(suns[best]), float(moons[best])
-    kind = "Partial"
-    if separation <= abs(moon - sun):
-        kind = "Total" if moon >= sun else "Annular"
     return {
         "greatest": moments[best],
         "sun_up_at_greatest": best == 1,
-        "kind": kind,
+        "kind": _solar_kind_here(separation, sun, moon),
         "magnitude": float(depth[best]),
         "covered": _covered_share(separation, sun, moon),
         "sun_alt": float(_observer.at(_timescale.from_datetime(moments[best])).observe(_sun)
