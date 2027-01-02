@@ -39,9 +39,15 @@ DEFAULT_ELEVATION_FILE_SHAPE = (46080, 92160)
 
 STARMAP_FILE_NAME = "starmap_16k.tif"
 STARMAP_FILE_LOCAL_PATH = os.path.join(DATA_DIRECTORY_PATH, STARMAP_FILE_NAME)
-STARMAP_FILE_REMOTE_PATH = "https://svs.gsfc.nasa.gov/vis/a000000/a003800/a003895/" + STARMAP_FILE_NAME
+STARMAP_FILE_REMOTE_PATH = ("https://assets.science.nasa.gov/content/dam/science/cds/svs/"
+                            "a000000/a003800/a003895/" + STARMAP_FILE_NAME)
 STARMAP_FILE_SIZE_MB = 132
 STARMAP_FILE_SIZE_BYTES = STARMAP_FILE_SIZE_MB * 1024**2
+# A star map file smaller than this is not one. The address used before answers
+# with a 45 KB preview picture under the same name since NASA moved the file, and
+# it was kept as the star map. Set far below the real size, so that a smaller map
+# somebody put there on purpose is left alone.
+STARMAP_FILE_MIN_BYTES = 1024**2
 
 DEFAULT_COLOR_FILE_LOCAL_PATH = os.path.join(DATA_DIRECTORY_PATH, "moon_color_10k_8bit.tif")
 DEFAULT_COLOR_FILE_SIZE_MB = 71.3
@@ -336,12 +342,14 @@ def check_elevation_file(elevation_file: str, downscale: int, on_progress=None) 
     return True
 
 def get_starmap_file(on_progress=None) -> Optional[str]:
-    if not os.path.isfile(STARMAP_FILE_LOCAL_PATH):
+    if _file_size(STARMAP_FILE_LOCAL_PATH) < STARMAP_FILE_MIN_BYTES:    # missing, or only the preview
         # As with the elevation and color maps, what the renderer reads is the
         # cache, so a source deleted to reclaim its megabytes stays deleted.
         # The star map cache is keyed by screen width rather than a downscale,
         # hence the screen lookup here (see moon_renderer.starmap_target_width).
-        if starmap_cache_available(STARMAP_FILE_LOCAL_PATH, starmap_target_width()):
+        if (not os.path.isfile(STARMAP_FILE_LOCAL_PATH)
+                and starmap_cache_available(STARMAP_FILE_LOCAL_PATH, starmap_target_width(),
+                                            STARMAP_FILE_MIN_BYTES)):
             print(f"Starmap file {STARMAP_FILE_LOCAL_PATH} is not present; using the cached star map.")
             return STARMAP_FILE_LOCAL_PATH
         free = free_space(STARMAP_FILE_LOCAL_PATH) + _file_size(STARMAP_FILE_LOCAL_PATH + ".part")
@@ -355,6 +363,11 @@ def get_starmap_file(on_progress=None) -> Optional[str]:
         except Exception as e:
             print(f"Error downloading starmap file: {e}")
             print("What came is kept; run again to continue from there.")
+            return None
+        size = _file_size(STARMAP_FILE_LOCAL_PATH)
+        if size < STARMAP_FILE_MIN_BYTES:
+            os.remove(STARMAP_FILE_LOCAL_PATH)
+            print(f"The server sent {size:,} bytes instead of the star map. Starting without it.")
             return None
     return STARMAP_FILE_LOCAL_PATH
 

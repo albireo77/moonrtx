@@ -143,11 +143,11 @@ def downscale_cache_available(filepath: str, downscale: int) -> bool:
                        _cache_fingerprint(filepath, downscale=downscale)) is not None
 
 
-def starmap_cache_available(filepath: str, target_width: int) -> bool:
+def starmap_cache_available(filepath: str, target_width: int, min_source_size: int = 0) -> bool:
     """
     Whether the star map processed for this screen is already on disk, in which
     case the source is not needed and need not be downloaded again to stand
-    unused beside it (see main.check_starmap_file).
+    unused beside it (see main.get_starmap_file).
 
     Parameters
     ----------
@@ -155,15 +155,19 @@ def starmap_cache_available(filepath: str, target_width: int) -> bool:
         Path the source TIFF would have; the cache sits beside it
     target_width : int
         The width the cache must have been made for, which depends on the
-        screen (moon_renderer.starmap_target_width)
+        screen (display.starmap_target_width)
+    min_source_size : int
+        Bytes the source it was made from must have had, so that a cache made
+        from something that was no star map is not used
 
     Returns
     -------
     bool
         True when that cache is present and usable
     """
-    return _cache_meta(f"{filepath}.w{target_width}",
-                       _cache_fingerprint(filepath, target_width=target_width)) is not None
+    meta = _cache_meta(f"{filepath}.w{target_width}",
+                       _cache_fingerprint(filepath, target_width=target_width))
+    return meta is not None and meta.get("source_size", min_source_size) >= min_source_size
 
 
 def _forget_cache(cache_base: str):
