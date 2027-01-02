@@ -1092,7 +1092,8 @@ def _crossings(dts: list, values: np.ndarray) -> list:
 
 def find_lunar_eclipses(start_local: datetime, days: float) -> list[dict]:
     """
-    The lunar eclipses over a span, as the observer would watch them.
+    The lunar eclipses over a span, as the observer would watch them. One going
+    on as the span opens is among them, to the end of its penumbral part.
 
     Parameters
     ----------
@@ -1118,8 +1119,10 @@ def find_lunar_eclipses(start_local: datetime, days: float) -> list[dict]:
     from skyfield import eclipselib
     start_utc = _validate_supported_datetime(start_local)
     end_utc = min(start_utc + timedelta(days=days), SKYFIELD_MOON_FRAME_END_UTC)
+    # They are found by their greatest, which one going on may have behind it
     times, kinds, details = eclipselib.lunar_eclipses(
-        _timescale.from_datetime(start_utc), _timescale.from_datetime(end_utc), _ephemeris)
+        _timescale.from_datetime(start_utc - _ECLIPSE_HALF_SPAN),
+        _timescale.from_datetime(end_utc), _ephemeris)
 
     eclipses = []
     for i, greatest in enumerate(times.utc_datetime()):
@@ -1133,6 +1136,8 @@ def find_lunar_eclipses(start_local: datetime, days: float) -> list[dict]:
             return (found[0], found[-1]) if len(found) >= 2 else (None, None)
 
         p1, p4 = pair(separation - (penumbra + moon))
+        if (p4 or greatest) < start_utc:
+            continue                 # over before the span opens
         u1, u4 = pair(separation - (umbra + moon))
         u2, u3 = pair(separation - (umbra - moon))
 
