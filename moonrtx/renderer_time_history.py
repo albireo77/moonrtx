@@ -19,6 +19,15 @@ driven from the raytracing thread.
 """
 
 from contextlib import contextmanager
+from datetime import datetime, timezone
+
+
+def _instant(when: datetime) -> datetime:
+    """
+    A moment in UTC, to compare by: two of one timezone are compared by what the
+    clock reads, which is the same twice over in the hour it goes back.
+    """
+    return when.astimezone(timezone.utc)
 
 
 class TimeHistoryMixin:
@@ -57,7 +66,7 @@ class TimeHistoryMixin:
         # event loop on a thread of its own rather than Python's main one, so
         # every move made from the window comes from there; the export, the
         # one mover from elsewhere, says so itself
-        if (previous is None or previous == self.dt_local or self._time_history_quiet
+        if (previous is None or _instant(previous) == _instant(self.dt_local) or self._time_history_quiet
                 or getattr(self, "_video_export", None) is not None
                 or self.rt is None):
             return
@@ -76,7 +85,7 @@ class TimeHistoryMixin:
     @staticmethod
     def _same_moment(a, b) -> bool:
         """Two moments the same to the second, as the clock shows them."""
-        return a.replace(microsecond=0) == b.replace(microsecond=0)
+        return _instant(a).replace(microsecond=0) == _instant(b).replace(microsecond=0)
 
     def _remember(self, moments: list, when):
         """
@@ -104,7 +113,7 @@ class TimeHistoryMixin:
         one let go - as a move of its own, whatever came just before: unlike
         note_time_change, it never joins a run.
         """
-        if (previous is None or previous == self.dt_local
+        if (previous is None or _instant(previous) == _instant(self.dt_local)
                 or getattr(self, "_video_export", None) is not None or self.rt is None):
             return
         if self._time_run is not None:

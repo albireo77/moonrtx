@@ -20,7 +20,7 @@ the render, so it never appears in a saved image or a video frame.
 
 import calendar
 import tkinter as tk
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from moonrtx.display import ToolTip
 from moonrtx.skyfield_utils import SKYFIELD_MOON_FRAME_END_UTC, SKYFIELD_MOON_FRAME_START_UTC
@@ -619,6 +619,11 @@ class TimeToolboxMixin:
             force and no other, the rest read as they stand in force - a
             number typed into another and not entered is no part of it.
 
+            An hour, a minute or a second more or less is that much time, as
+            with Q and W, and not a reading of the clock: where the clocks
+            change, a minute before 03:00 is 01:59, and the hour after the
+            first 02:30 is the second.
+
             The move is remembered for Ctrl+Z (see TimeHistoryMixin) only when
             record is asked for, by Enter; an arrow's moves are remembered as
             one, as it is let go (see arrow_up).
@@ -635,17 +640,30 @@ class TimeToolboxMixin:
                 else:
                     texts = [var.get() for var in clock_vars]
                 parts = tuple(int(text) for text in texts)
-                new_dt_naive = carried(*parts, part) if part else datetime(*parts)
+                by = parts[arrowed] - int(clock_texts(self.dt_local)[arrowed]) if part else 0
+                if part in ("hour", "minute", "second") and abs(by) == 1:
+                    # On the instant, as shifted_time does it
+                    new_dt_local = self.in_observer_clock(
+                        self.dt_local.replace(microsecond=0).astimezone(timezone.utc)
+                        + timedelta(**{f"{part}s": by}))
+                else:
+                    new_dt_naive = carried(*parts, part) if part else datetime(*parts)
+                    # In the hour the clocks going back repeat, the same day's
+                    # times are read in the round of it the clock stands in
+                    if new_dt_naive.date() == self.dt_local.date():
+                        new_dt_naive = new_dt_naive.replace(fold=self.dt_local.fold)
+                    # Read on the observer's clock, so the daylight saving rules
+                    # of the chosen date decide the offset (see
+                    # from_observer_clock) - and by way of UTC, so a time the
+                    # clocks skip in spring is shown as the one it really is
+                    new_dt_local = self.in_observer_clock(
+                        self.from_observer_clock(new_dt_naive).astimezone(timezone.utc))
             except (ValueError, OverflowError) as e:
                 # Python's own wording ("invalid literal for int() with base
                 # 10") is too long for the toolbox, and no clearer
                 print(f"Date/time not set: {e}")
                 error_var.set("Invalid date or time")
                 return
-
-            # Read on the observer's clock, so the daylight saving rules of
-            # the chosen date decide the offset (see from_observer_clock)
-            new_dt_local = self.from_observer_clock(new_dt_naive)
 
             # Refused here in a few words, rather than in astro's own long
             # sentence, which the toolbox has no room for
