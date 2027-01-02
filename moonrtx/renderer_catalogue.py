@@ -1,7 +1,7 @@
 """
 CatalogueMixin: naming what is in view, out of the whole feature table.
 
-The table holds some four and a half thousand features, and the disk is about a
+The table holds some five and a half thousand features, and the disk is about a
 thousand pixels across at the default view: written all at once their names would
 cover the Moon twice over in ink. What is drawn instead is the largest of them
 that are in view and in daylight, a capped number of names at a time, so the

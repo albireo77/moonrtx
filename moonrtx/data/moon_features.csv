@@ -683,6 +683,7 @@ Mons Malapert:-85.98:-1.67:67.00:false:false:true:16338::IRREGULAR
 Mons Moro:-11.84:-19.84:13.68:false:false:true:3990:en.wikipedia.org/wiki/Mons_Moro:IRREGULAR
 Mons Mouton:-84.60:31.00:130.00:false:false:true:16070:en.wikipedia.org/wiki/Mons_Mouton:IRREGULAR
 Mons Vitruvius:19.33:30.74:44.28:false:false:true:3997:en.wikipedia.org/wiki/Mons_Vitruvius:IRREGULAR
+Mons Kocher:-85.46:-118.06:67.00:false:false:true:16394::IRREGULAR
 
 # === RILLES AND VALLEYS ===
 Vallis Schröteri:26.16:-51.58:185.32:false:false:true:6300:en.wikipedia.org/wiki/Schroter%27s_Valley:LINEAR:76
@@ -768,6 +769,8 @@ Rima Vladimir:25.20:-0.75:10.50:false:false:true:5086::LINEAR:122
 Rima Wan-Yu:19.98:-31.43:13.72:false:false:true:5087::LINEAR:17
 Rima Yangel':16.62:4.79:30.39:false:false:true:5088::LINEAR:89
 Rima Zahia:25.02:-30.46:15.24:false:false:true:5089:en.wikipedia.org/wiki/Rima_Zahia:LINEAR:10
+Rima Toscanelli:29.18:-47.16:62.00:false:false:true:16522::LINEAR:13
+Rima Wollaston:29.13:-48.00:44.00:false:false:true:16521::LINEAR:20
 Rimae Alphonsus:-13.40:-1.94:87.00:false:false:false:5091::LINEAR:156
 Rimae Apollonius:4.39:54.33:89.64:false:false:true:5092::LINEAR:121
 Rimae Archimedes:26.34:-4.53:215.00:false:false:true:5093::LINEAR:103
@@ -796,6 +799,8 @@ Rimae Taruntius:5.83:46.83:35.00:false:false:false:5144::LINEAR:137
 Rimae Vasco da Gama:11.55:-84.03:10.39:false:false:true:5147::LINEAR:173
 Rimae Zupus:-15.46:-53.76:130.00:false:false:true:5148::LINEAR:39
 Rimae de Gasparis:-24.99:-50.30:46.65:false:false:true:5103::LINEAR:34
+Rimae Focas:-27.68:-97.54:61.00:false:false:true:5105::LINEAR:159
+Rimae Pettit:-25.22:-93.63:320.00:false:false:true:5129::LINEAR:88
 Vallis Rheita:-42.51:51.65:509.07:true:false:false:6298:en.wikipedia.org/wiki/Vallis_Rheita:LINEAR:137
 Vallis Snellius:-30.93:57.84:640.00:true:false:false:6301:en.wikipedia.org/wiki/Vallis_Snellius:LINEAR:112
 Vallis Palitzsch:-26.16:64.64:110.50:false:false:true:6296:en.wikipedia.org/wiki/Vallis_Palitzsch:LINEAR:4
@@ -806,6 +811,7 @@ Vallis Capella:-7.39:35.04:106.28:false:false:true:6294::LINEAR:138
 Vallis Christel:24.54:11.08:2.10:false:false:true:1200::LINEAR:96
 Vallis Inghirami:-43.95:-72.59:145.08:false:false:true:6295:en.wikipedia.org/wiki/Vallis_Inghirami:LINEAR:127
 Vallis Krishna:24.50:11.26:2.90:false:false:true:3121::LINEAR:100
+Vallis Schrödinger:-66.52:104.88:301.71:false:false:true:6299:en.wikipedia.org/wiki/Vallis_Schr%C3%B6dinger:LINEAR:152
 
 # === LANDING SITES ===
 Apollo 11 Landing:0.67:23.47:0.1:false:true:true::en.wikipedia.org/wiki/Apollo_11
@@ -893,8 +899,8 @@ Catena Abulfeda:-16.59:16.70:209.97:false:false:true:1055:en.wikipedia.org/wiki/
 Catena Humboldt:-21.98:84.70:162.29:false:false:true:1061::LINEAR:44
 Catena Taruntius:3.04:48.71:69.24:false:false:true:1072::LINEAR:116
 Catena Krafft:14.91:-72.25:55.11:false:false:true:1062::LINEAR:168
-Catena Michelson:1.4:-113.4:7.6:true:false:false:::LINEAR:134
-Catena Leuschner:4.7:-110.1:4.6:false:false:true:::LINEAR:139
+Catena Michelson:-0.44:-113.58:450.60:false:false:true:1068::LINEAR:134
+Catena Leuschner:5.07:-111.30:200.06:false:false:true:1064::LINEAR:139
 Catena Gregory:-0.59:129.80:148.16:false:false:true:1060::LINEAR:142
 Catena Sylvester:79.99:-83.12:139.00:false:false:true:1071::LINEAR:151
 Catena Yuri:24.41:-30.38:4.52:false:false:true:1074:en.wikipedia.org/wiki/Catena_Yuri:LINEAR:147
@@ -1521,6 +1527,37 @@ Zasyadko:3.96:94.19:10.27:false:false:true:6706:en.wikipedia.org/wiki/Zasyadko_(
 Zeno:45.15:72.98:66.78:false:false:true:6717:en.wikipedia.org/wiki/Zeno_(crater)
 Zinner:26.64:-58.86:4.56:false:false:true:6741:en.wikipedia.org/wiki/Zinner_(crater)
 Zucchius:-61.38:-50.65:63.18:false:false:true:6757:en.wikipedia.org/wiki/Zucchius_(crater)
+
+# === CRATERS JUST PAST THE LIMB (USGS Gazetteer, the rest of the primary craters within 97 deg of disk center, brought into view by libration) ===
+Aepinus:87.96:-109.69:16.74:false:false:true:14523
+Ashbrook:-81.10:-110.57:157.68:false:false:true:422:en.wikipedia.org/wiki/Ashbrook_(crater)
+Bosch:86.82:133.54:19.58:false:false:true:14524:en.wikipedia.org/wiki/Bosch_(crater)
+Cai Lun:80.12:113.66:44.89:false:false:true:14749:en.wikipedia.org/wiki/Cai_Lun_(crater)
+Chadwick:-52.85:-101.34:29.74:false:false:true:1118:en.wikipedia.org/wiki/Chadwick_(crater)
+Chapman:50.09:-100.47:76.83:false:false:true:1144:en.wikipedia.org/wiki/Chapman_(crater)
+Doerfel:-68.97:-108.53:68.63:false:false:true:1562:en.wikipedia.org/wiki/Doerfel_(crater)
+Dugan:64.12:103.11:49.65:false:false:true:1658:en.wikipedia.org/wiki/Dugan_(crater)
+Froelich:80.00:-111.63:56.73:false:false:true:2030:en.wikipedia.org/wiki/Froelich_(crater)
+Ganswindt:-79.42:111.17:77.52:false:false:true:2101:en.wikipedia.org/wiki/Ganswindt_(crater)
+Haskin:81.51:133.16:66.57:false:false:true:14532
+Haynes:-88.75:167.39:17.00:false:false:true:16418
+Henson:-88.57:-130.63:43.00:false:false:true:16004
+Hevesy:83.09:149.15:49.99:false:false:true:14531:en.wikipedia.org/wiki/Hevesy_(crater)
+Idel'son:-81.35:112.69:59.82:false:false:true:2650:en.wikipedia.org/wiki/Idel%CA%B9son_(crater)
+Kocher:-84.47:-134.02:24.03:false:false:true:14535:en.wikipedia.org/wiki/Kocher_(crater)
+Kuhn:-84.48:-152.48:16.61:false:false:true:14536:en.wikipedia.org/wiki/Kuhn_(crater)
+Lovelace:82.08:-109.51:57.06:false:false:true:3488:en.wikipedia.org/wiki/Lovelace_(crater)
+Merrill:74.83:-117.45:56.99:false:false:true:3860:en.wikipedia.org/wiki/Merrill_(crater)
+Nefed'ev:-81.07:135.77:52.94:false:false:true:14538:en.wikipedia.org/wiki/Nefed%CA%B9ev_(crater)
+Omar Khayyam:58.21:-102.22:68.64:false:false:true:4456:en.wikipedia.org/wiki/Omar_Khayyam_(crater)
+Rittenhouse:-74.25:107.07:27.50:false:false:true:5157:en.wikipedia.org/wiki/Rittenhouse_(crater)
+Shackleton:-89.67:129.78:20.92:false:false:true:5450:en.wikipedia.org/wiki/Shackleton_(crater)
+Shi Shen:75.78:104.13:46.52:false:false:true:5487:en.wikipedia.org/wiki/Shi_Shen_(crater)
+Sikorsky:-65.89:103.65:97.67:false:false:true:5531:en.wikipedia.org/wiki/Sikorsky_(crater)
+Slater:-88.08:111.29:25.12:false:false:true:15325:en.wikipedia.org/wiki/Slater_(crater)
+Sverdrup:-88.32:-153.39:32.83:false:false:true:5782:en.wikipedia.org/wiki/Sverdrup_(crater)
+Whipple:89.14:120.02:14.53:false:false:true:14566:en.wikipedia.org/wiki/Whipple_(crater)
+Wiechert:-84.03:164.70:40.82:false:false:true:6541:en.wikipedia.org/wiki/Wiechert_(crater)
 
 # === SATELLITE CRATERS (USGS Gazetteer, all sizes, within 60 deg of disk center) ===
 Abenezra A:-22.79:10.44:22.19:false:false:true:7039
@@ -4961,3 +4998,633 @@ Zupus V:-18.22:-56.43:5.57:false:false:true:14108
 Zupus X:-18.89:-55.00:4.91:false:false:true:14109
 Zupus Y:-17.43:-49.73:3.72:false:false:true:14110
 Zupus Z:-18.24:-50.34:3.52:false:false:true:14111
+
+# === MORE SATELLITE CRATERS (USGS Gazetteer, 20 km and larger, 60 to 90 deg from disk center) ===
+Abel A:-36.31:85.80:27.83:false:false:true:7030
+Abel B:-36.72:82.60:41.55:false:false:true:7031
+Abel C:-36.13:81.41:36.84:false:false:true:7032
+Abel D:-37.67:86.45:27.90:false:false:true:7033
+Abel L:-34.55:82.39:54.13:false:false:true:7037
+Abel M:-32.38:83.52:91.01:false:false:true:7038
+Adams B:-31.54:65.70:31.33:false:false:true:7076
+Adams D:-32.41:71.45:46.26:false:false:true:7078
+Adams M:-34.73:69.33:25.23:false:false:true:7079
+Adams P:-35.15:70.91:25.43:false:false:true:7080
+Alhazen D:19.68:75.17:34.23:false:false:true:7174
+Amundsen C:-80.76:85.21:24.22:false:false:true:7236
+Anaxagoras A:72.26:-7.02:20.09:false:false:true:7237
+Anaximander B:68.08:-61.21:79.10:false:false:true:7240
+Anaximander D:65.78:-50.68:96.63:false:false:true:7241
+Anaximenes G:73.75:-40.50:51.17:false:false:true:7249
+Anaximenes H:74.64:-45.70:42.72:false:false:true:7250
+Ansgarius B:-11.99:84.11:33.10:false:false:true:7274
+Archytas B:61.44:3.17:35.18:false:false:true:7350
+Archytas D:63.71:11.90:44.75:false:false:true:7351
+Arnold A:68.77:39.60:55.13:false:false:true:7383
+Arnold E:71.48:38.10:31.15:false:false:true:7384
+Arnold K:70.71:42.38:30.00:false:false:true:7389
+Arnold L:70.00:35.77:34.89:false:false:true:7390
+Atlas D:50.40:49.65:25.82:false:false:true:7418
+Atlas E:48.61:42.50:57.98:false:false:true:7419
+Atlas G:50.73:46.47:21.42:false:false:true:7420
+Atlas P:49.66:53.00:26.90:false:false:true:7422
+Babbage D:58.65:-61.17:70.96:false:false:true:7451
+Baillaud A:75.61:48.28:55.61:false:false:true:7485
+Bailly A:-69.28:-59.57:42.68:false:false:true:7491
+Bailly B:-68.74:-63.25:62.21:false:false:true:7492
+Bailly D:-65.25:-72.38:26.62:false:false:true:7494
+Bailly L:-60.71:-71.13:21.27:false:false:true:7500
+Bailly M:-61.16:-67.51:20.19:false:false:true:7501
+Bailly U:-71.24:-76.03:23.97:false:false:true:7507
+Bailly V:-71.91:-81.45:32.15:false:false:true:7508
+Balboa A:17.42:-82.02:46.66:false:false:true:7514
+Balboa B:20.49:-82.57:54.25:false:false:true:7515
+Balboa C:19.59:-79.17:26.09:false:false:true:7516
+Balboa D:18.25:-79.80:40.37:false:false:true:7517
+Banachiewicz B:5.29:78.97:23.02:false:false:true:7532
+Banachiewicz C:7.02:75.33:21.27:false:false:true:7533
+Barnard D:-31.34:89.17:52.24:false:false:true:7544
+Barrow A:70.56:3.86:27.38:false:false:true:7566
+Barrow C:73.02:11.12:27.99:false:false:true:7568
+Barrow G:70.17:0.26:29.36:false:false:true:7571
+Barrow K:69.29:11.74:45.52:false:false:true:7573
+Behaim B:-16.10:76.51:22.94:false:false:true:7628
+Behaim S:-16.33:81.44:26.68:false:false:true:7632
+Bel'kovich A:58.65:87.41:57.26:false:false:true:7642
+Bernoulli A:36.41:60.88:20.24:false:false:true:7663
+Bernoulli B:36.84:65.51:23.96:false:false:true:7664
+Bernoulli E:35.32:62.86:26.75:false:false:true:7667
+Berosus F:34.00:66.53:22.15:false:false:true:7670
+Bettinus A:-64.88:-49.03:25.67:false:false:true:7691
+Bettinus B:-63.54:-51.31:25.17:false:false:true:7692
+Bettinus C:-63.33:-38.09:22.55:false:false:true:7693
+Biela A:-52.94:53.39:26.13:false:false:true:7705
+Biela B:-56.72:50.03:44.55:false:false:true:7706
+Biela C:-54.28:53.50:26.89:false:false:true:7707
+Biela Z:-53.90:57.00:50.63:false:false:true:7719
+Blancanus C:-66.60:-28.22:44.16:false:false:true:7763
+Blancanus D:-63.22:-16.65:23.20:false:false:true:7764
+Blancanus E:-66.68:-21.83:31.26:false:false:true:7765
+Boguslawsky B:-73.98:61.12:63.47:false:false:true:7792
+Boguslawsky C:-70.99:27.70:34.48:false:false:true:7793
+Boguslawsky D:-72.86:47.41:22.40:false:false:true:7794
+Boguslawsky F:-75.42:52.97:31.05:false:false:true:7796
+Boguslawsky G:-71.48:34.35:20.46:false:false:true:7797
+Boguslawsky H:-72.82:29.06:21.13:false:false:true:7798
+Boguslawsky J:-72.09:28.40:34.73:false:false:true:7799
+Boguslawsky K:-73.47:50.35:46.43:false:false:true:7800
+Boguslawsky L:-70.68:36.47:21.93:false:false:true:7801
+Boguslawsky N:-73.86:32.88:27.45:false:false:true:7803
+Boole A:63.42:-80.57:55.88:false:false:true:7830
+Boole F:64.10:-79.41:33.33:false:false:true:7835
+Boole H:61.73:-88.83:82.40:false:false:true:7837
+Boss A:52.21:80.18:29.19:false:false:true:7866
+Boss C:52.26:76.67:22.78:false:false:true:7868
+Boss F:54.17:89.09:30.49:false:false:true:7870
+Boss K:49.53:81.15:20.44:false:false:true:7871
+Boss L:50.85:82.48:40.95:false:false:true:7872
+Boussingault A:-69.96:53.87:75.40:false:false:true:7877
+Boussingault B:-65.69:47.04:57.72:false:false:true:7878
+Boussingault C:-65.15:48.06:23.13:false:false:true:7879
+Boussingault E:-67.08:46.64:104.09:false:false:true:7881
+Boussingault K:-68.83:50.10:27.22:false:false:true:7884
+Bouvard B:-41.70:-79.85:24.74:false:false:true:7890
+Bouvard D:-42.76:-80.66:27.46:false:false:true:7892
+Bouvard G:-42.03:-74.75:20.36:false:false:true:7895
+Bouvard M:-40.57:-77.45:74.06:false:false:true:7896
+Bouvard N:-38.43:-76.51:54.79:false:false:true:7897
+Brianchon A:76.81:-87.29:49.20:false:false:true:7944
+Brianchon B:72.15:-89.18:31.90:false:false:true:7945
+Brisbane E:-50.26:71.41:57.35:false:false:true:7953
+Brisbane H:-50.37:65.12:43.70:false:false:true:7954
+Brisbane X:-50.58:67.98:20.07:false:false:true:7955
+Brisbane Z:-52.89:72.82:64.73:false:false:true:7957
+Bunsen A:43.17:-88.71:40.70:false:false:true:7995
+Bunsen B:44.11:-88.03:21.49:false:false:true:7996
+Burckhardt A:30.40:58.48:35.08:false:false:true:7999
+Burckhardt E:30.57:55.55:37.46:false:false:true:8002
+Burckhardt F:31.35:57.11:45.02:false:false:true:8003
+Byrd C:84.35:28.34:34.26:false:false:true:8028
+Byrd D:85.52:33.41:24.47:false:false:true:8029
+Byrgius B:-23.88:-60.96:23.03:false:false:true:8031
+Byrgius H:-23.76:-62.60:21.33:false:false:true:8034
+Byrgius N:-22.39:-63.16:22.85:false:false:true:8036
+Byrgius S:-26.06:-61.77:45.94:false:false:true:8039
+C. Mayer B:60.19:15.44:32.70:false:false:true:8049
+C. Mayer D:62.21:18.51:64.82:false:false:true:8050
+C. Mayer H:64.21:14.74:42.70:false:false:true:8053
+Cabeus A:-82.08:-40.24:40.88:false:false:true:8057
+Cabeus B:-82.26:-54.58:59.62:false:false:true:8058
+Cannon B:17.54:80.05:38.78:false:false:true:8078
+Cannon E:19.27:78.99:25.87:false:false:true:8079
+Cardanus R:12.25:-73.50:20.99:false:false:true:8111
+Carpenter U:70.61:-57.08:25.08:false:false:true:8123
+Casatus A:-72.68:-37.63:54.64:false:false:true:8130
+Casatus D:-76.89:-43.30:37.66:false:false:true:8132
+Casatus E:-77.25:-53.97:44.30:false:false:true:8133
+Casatus H:-72.11:-21.40:35.67:false:false:true:8134
+Casatus J:-74.35:-32.94:20.45:false:false:true:8135
+Casatus K:-74.80:-40.70:35.67:false:false:true:8136
+Catalán A:-45.72:-89.29:21.18:false:false:true:8154
+Cavalerius B:5.97:-71.12:39.51:false:false:true:8182
+Cavalerius D:8.66:-68.47:51.77:false:false:true:8184
+Challis A:77.27:1.98:31.82:false:false:true:8237
+Clavius L:-58.77:-21.34:23.39:false:false:true:8326
+Cleomedes D:29.21:61.86:28.94:false:false:true:8339
+Cleostratus A:62.67:-77.65:35.61:false:false:true:8353
+Cleostratus E:60.93:-79.73:20.96:false:false:true:8354
+Cleostratus F:61.53:-80.58:49.22:false:false:true:8355
+Cleostratus J:61.39:-83.66:20.20:false:false:true:8357
+Condorcet H:12.45:65.08:21.04:false:false:true:8388
+Condorcet Q:11.23:73.36:35.81:false:false:true:8394
+Condorcet W:13.94:67.00:35.83:false:false:true:8400
+Cremona L:65.94:-89.96:21.60:false:false:true:8453
+Curtius B:-63.76:4.63:40.26:false:false:true:8489
+Curtius D:-64.70:8.35:57.19:false:false:true:8491
+Cusanus B:70.09:65.04:21.13:false:false:true:8500
+Cusanus C:70.49:61.31:23.45:false:false:true:8501
+Cysatus C:-63.89:0.47:26.67:false:false:true:8535
+Cysatus E:-66.62:-1.29:48.59:false:false:true:8537
+Damoiseau B:-8.51:-61.71:20.40:false:false:true:8567
+Damoiseau H:-3.87:-59.96:44.89:false:false:true:8574
+Damoiseau M:-5.08:-61.38:58.30:false:false:true:8578
+Darwin A:-21.77:-73.14:23.48:false:false:true:8599
+Darwin B:-19.96:-72.29:53.74:false:false:true:8600
+Darwin H:-20.93:-69.00:28.83:false:false:true:8604
+De La Rue E:56.85:49.82:31.92:false:false:true:8625
+De Sitter A:80.24:26.57:35.98:false:false:true:8638
+De Sitter F:80.03:49.80:22.93:false:false:true:8639
+De Sitter L:78.86:34.52:69.40:false:false:true:8641
+De Sitter M:81.11:37.57:75.52:false:false:true:8642
+De Sitter U:77.73:46.05:35.38:false:false:true:8643
+De Sitter W:79.51:53.04:44.37:false:false:true:8645
+De Vico A:-18.75:-63.62:34.08:false:false:true:8647
+De Vico P:-20.40:-60.80:29.15:false:false:true:8660
+De Vico T:-18.69:-61.82:39.72:false:false:true:8663
+Deluc F:-60.12:-3.07:35.84:false:false:true:8692
+Deluc G:-61.55:0.66:26.52:false:false:true:8693
+Demonax A:-79.35:65.86:20.12:false:false:true:8718
+Demonax B:-81.47:72.05:23.17:false:false:true:8719
+Demonax E:-78.24:43.21:33.75:false:false:true:8721
+Desargues B:70.67:-65.35:48.61:false:false:true:8732
+Desargues E:70.33:-67.66:31.82:false:false:true:8735
+Desargues M:68.42:-74.42:27.47:false:false:true:8738
+Drebbel E:-38.21:-51.48:59.80:false:false:true:8818
+Drebbel K:-40.06:-49.62:32.51:false:false:true:8823
+Dubyago B:3.08:70.30:33.96:false:false:true:8841
+Eimmart C:22.41:61.26:22.68:false:false:true:8901
+Einstein A:16.69:-88.25:50.48:false:false:true:8907
+Endymion A:54.61:62.56:29.75:false:false:true:8941
+Endymion B:59.86:67.75:59.00:false:false:true:8942
+Endymion C:58.37:60.55:32.74:false:false:true:8943
+Endymion D:52.29:62.15:22.61:false:false:true:8944
+Endymion J:53.51:50.71:66.05:false:false:true:8949
+Epigenes P:65.53:-5.44:38.39:false:false:true:8974
+Firmicus M:4.08:66.65:44.25:false:false:true:9082
+Fraunhofer A:-39.58:61.61:29.17:false:false:true:9226
+Fraunhofer B:-41.93:67.31:33.08:false:false:true:9227
+Fraunhofer C:-43.02:64.63:36.66:false:false:true:9228
+Fraunhofer D:-43.16:68.78:24.99:false:false:true:9229
+Fraunhofer E:-43.20:61.57:44.73:false:false:true:9230
+Fraunhofer H:-40.76:61.57:42.77:false:false:true:9233
+Fraunhofer J:-42.30:63.41:62.94:false:false:true:9234
+Fraunhofer M:-40.89:65.41:22.41:false:false:true:9237
+Fraunhofer U:-40.27:65.17:22.84:false:false:true:9242
+Fraunhofer V:-39.00:58.02:23.79:false:false:true:9243
+Furnerius B:-35.44:59.94:21.75:false:false:true:9254
+Furnerius C:-33.74:57.72:21.17:false:false:true:9255
+Furnerius E:-34.78:57.24:22.27:false:false:true:9257
+Furnerius F:-36.10:64.12:52.06:false:false:true:9258
+Furnerius G:-38.14:65.36:33.72:false:false:true:9259
+Furnerius H:-37.59:69.62:44.01:false:false:true:9260
+Furnerius J:-34.84:63.88:26.80:false:false:true:9261
+Furnerius K:-38.12:67.95:36.19:false:false:true:9262
+Furnerius Q:-39.49:67.24:30.64:false:false:true:9266
+Furnerius V:-35.72:65.50:59.18:false:false:true:9271
+Gartner G:59.65:39.84:23.42:false:false:true:9351
+Gauss A:36.54:82.77:20.70:false:false:true:9391
+Gauss B:35.99:81.60:35.46:false:false:true:9392
+Gauss C:39.72:72.16:30.00:false:false:true:9393
+Gauss D:39.37:73.89:25.11:false:false:true:9394
+Gerard C:45.84:-79.33:29.36:false:false:true:9462
+Gerard G:45.52:-88.22:26.90:false:false:true:9466
+Gerard Q Inner:46.54:-83.13:67.32:false:false:true:9471
+Gerard Q Outer:46.51:-84.55:192.48:false:false:true:9472
+Gilbert J:-4.32:72.66:35.44:false:false:true:9478
+Gilbert K:-5.68:73.17:39.36:false:false:true:9479
+Gilbert W:-1.11:78.82:21.78:false:false:true:9483
+Gill B:-61.82:70.46:30.12:false:false:true:9485
+Gill C:-62.42:67.83:32.60:false:false:true:9486
+Gill F:-63.95:65.65:24.55:false:false:true:9489
+Gill G:-63.62:68.79:35.30:false:false:true:9490
+Goddard C:16.81:85.21:48.19:false:false:true:9515
+Graff A:-41.20:-86.32:22.41:false:false:true:9547
+Grimaldi D:-3.66:-65.65:20.65:false:false:true:9559
+Grimaldi F:-3.91:-62.84:28.98:false:false:true:9561
+Grimaldi Q:-4.75:-64.87:25.35:false:false:true:9569
+Gruemberger B:-64.58:-9.15:28.66:false:false:true:9579
+Gum S:-39.67:84.92:35.20:false:false:true:9612
+Hagecius A:-58.26:47.10:54.33:false:false:true:9629
+Hagecius B:-60.48:49.03:32.42:false:false:true:9630
+Hagecius C:-60.78:47.43:23.15:false:false:true:9631
+Hagecius E:-63.50:49.65:42.98:false:false:true:9633
+Hagecius F:-62.38:44.92:32.32:false:false:true:9634
+Hagecius G:-61.86:47.60:30.56:false:false:true:9635
+Hagecius K:-61.26:52.08:31.36:false:false:true:9638
+Hahn F:32.16:72.89:25.63:false:false:true:9658
+Hale Q:-76.47:83.93:24.12:false:false:true:9686
+Hamilton B:-42.66:81.85:33.54:false:false:true:9696
+Hanno A:-53.60:63.47:40.51:false:false:true:9697
+Hanno B:-52.65:68.95:36.02:false:false:true:9698
+Hanno C:-55.86:68.54:22.41:false:false:true:9699
+Hanno H:-57.85:74.96:57.74:false:false:true:9704
+Hanno K:-53.62:76.74:25.32:false:false:true:9705
+Hansen B:14.43:79.52:79.89:false:false:true:9711
+Hase D:-31.11:63.30:56.69:false:false:true:9746
+Hayn A:63.01:71.11:52.28:false:false:true:9756
+Hayn B:65.16:63.86:24.58:false:false:true:9757
+Hayn D:65.44:61.64:20.85:false:false:true:9759
+Hayn E:67.02:66.10:41.64:false:false:true:9760
+Hayn F:68.01:85.75:62.54:false:false:true:9761
+Hayn G:66.86:86.31:20.11:false:false:true:9762
+Hayn J:66.91:63.71:38.24:false:false:true:9764
+Hecataeus B:-19.38:75.62:68.09:false:false:true:9780
+Hecataeus C:-18.96:73.09:20.36:false:false:true:9781
+Hecataeus K:-19.60:79.69:94.14:false:false:true:9784
+Hecataeus L:-19.07:78.95:23.31:false:false:true:9785
+Hedin A:5.40:-78.06:64.65:false:false:true:9788
+Hedin B:4.34:-83.85:21.13:false:false:true:9789
+Hedin N:4.97:-71.88:23.97:false:false:true:9796
+Helmholtz D:-66.38:54.09:44.59:false:false:true:9850
+Helmholtz F:-64.46:60.55:50.00:false:false:true:9851
+Helmholtz J:-64.88:68.24:23.02:false:false:true:9853
+Helmholtz M:-65.33:51.37:24.31:false:false:true:9854
+Helmholtz S:-64.41:56.70:31.67:false:false:true:9857
+Helmholtz T:-65.80:60.08:30.53:false:false:true:9858
+Henry Freres C:-24.63:-59.83:35.14:false:false:true:9873
+Hommel A:-53.85:33.97:44.80:false:false:true:10031
+Hommel B:-55.34:36.94:33.02:false:false:true:10032
+Hommel C:-54.91:29.82:51.41:false:false:true:10033
+Hommel D:-55.93:32.55:26.53:false:false:true:10034
+Hommel G:-58.11:27.40:30.95:false:false:true:10037
+Hommel P:-56.98:31.74:33.52:false:false:true:10046
+Hommel Q:-56.18:38.31:28.18:false:false:true:10047
+Hommel S:-56.75:36.13:20.75:false:false:true:10049
+Hommel T:-57.72:26.49:21.76:false:false:true:10050
+Horrebow A:59.22:-40.52:24.66:false:false:true:10056
+Hubble C:19.45:85.62:53.64:false:false:true:10073
+Humboldt B:-30.83:83.64:20.88:false:false:true:10075
+Inghirami A:-44.92:-65.45:33.31:false:false:true:10126
+Inghirami F:-49.84:-71.59:22.32:false:false:true:10128
+Inghirami G:-51.03:-74.29:29.18:false:false:true:10129
+Inghirami K:-49.54:-74.05:24.25:false:false:true:10131
+Inghirami Q:-47.99:-73.02:44.03:false:false:true:10135
+Jacobi A:-58.66:16.03:26.04:false:false:true:10168
+Jacobi C:-59.85:10.49:33.91:false:false:true:10170
+Jacobi D:-60.91:10.55:22.59:false:false:true:10171
+Janssen D:-48.65:41.22:28.73:false:false:true:10206
+Janssen F:-49.82:41.92:35.15:false:false:true:10208
+Janssen T:-48.88:42.31:29.01:false:false:true:10219
+Jeans S:-56.65:86.93:54.64:false:false:true:10224
+Jeans U:-54.68:86.97:63.27:false:false:true:10225
+Jeans X:-53.39:89.46:44.74:false:false:true:10226
+Kapteyn A:-14.15:71.28:30.86:false:false:true:10273
+Kapteyn B:-15.58:71.00:39.91:false:false:true:10274
+Kapteyn C:-13.33:70.25:43.94:false:false:true:10275
+Kapteyn E:-8.83:69.26:36.55:false:false:true:10277
+Kastner A:-4.50:77.27:24.40:false:false:true:10282
+Kastner C:-7.94:76.89:22.12:false:false:true:10284
+Kastner G:-3.68:79.35:95.66:false:false:true:10286
+Kastner S:-7.99:83.10:29.18:false:false:true:10288
+Kinau A:-62.30:20.10:32.69:false:false:true:10326
+Kinau C:-60.68:20.51:30.07:false:false:true:10328
+Kinau D:-60.71:18.55:26.33:false:false:true:10329
+Kinau G:-61.61:12.70:22.02:false:false:true:10332
+Kinau R:-60.23:11.55:61.47:false:false:true:10341
+Kircher A:-65.95:-42.39:30.83:false:false:true:10350
+Kircher D:-67.45:-49.99:39.03:false:false:true:10353
+Klaproth A:-68.20:-21.90:34.87:false:false:true:10362
+Klaproth G:-68.69:-31.51:30.67:false:false:true:10366
+Klaproth H:-69.23:-33.16:49.33:false:false:true:10367
+La Perouse E:-10.17:78.51:35.22:false:false:true:10500
+Lacroix E:-39.97:-63.03:20.33:false:false:true:10503
+Lacroix G:-36.62:-59.25:48.77:false:false:true:10505
+Lacroix J:-38.37:-59.43:20.13:false:false:true:10507
+Lacroix K:-35.15:-57.76:43.60:false:false:true:10508
+Lagrange C:-29.88:-65.09:22.82:false:false:true:10536
+Lagrange E:-29.01:-72.85:58.12:false:false:true:10538
+Lagrange K:-30.73:-70.44:29.31:false:false:true:10543
+Lagrange N:-32.05:-73.91:32.51:false:false:true:10545
+Lagrange R:-31.33:-76.67:126.59:false:false:true:10546
+Lagrange W:-32.97:-63.83:57.39:false:false:true:10549
+Lamarck A:-25.15:-70.96:53.40:false:false:true:10565
+Lamarck D:-24.90:-74.35:131.28:false:false:true:10567
+Lamé G:-15.43:65.48:25.52:false:false:true:10581
+Langley J:51.63:-85.05:20.78:false:false:true:10606
+Langrenus E:-12.73:60.72:31.03:false:false:true:10608
+Langrenus G:-12.17:65.46:21.90:false:false:true:10609
+Langrenus H:-8.03:64.29:25.24:false:false:true:10610
+Langrenus P:-12.04:63.01:42.27:false:false:true:10614
+Langrenus T:-4.79:62.30:40.01:false:false:true:10618
+Langrenus W:-8.67:67.32:22.04:false:false:true:10621
+Langrenus X:-12.35:64.71:23.58:false:false:true:10622
+Langrenus Y:-7.88:66.86:28.99:false:false:true:10623
+Langrenus Z:-7.18:66.26:20.82:false:false:true:10624
+Lavoisier F:37.03:-80.47:35.63:false:false:true:10674
+Lavoisier J:37.49:-86.58:21.67:false:false:true:10677
+Lavoisier N:41.90:-82.34:25.21:false:false:true:10680
+Lavoisier S:39.05:-83.08:24.62:false:false:true:10681
+Le Gentil A:-74.63:-52.63:37.00:false:false:true:10685
+Legendre D:-31.60:75.15:57.54:false:false:true:10722
+Legendre E:-33.86:78.57:26.08:false:false:true:10723
+Legendre F:-33.66:76.12:40.09:false:false:true:10724
+Legendre K:-29.79:72.21:91.91:false:false:true:10728
+Legendre L:-28.12:73.50:31.06:false:false:true:10729
+Lehmann A:-39.51:-53.87:29.64:false:false:true:10733
+Lehmann E:-37.44:-54.96:44.88:false:false:true:10736
+Lichtenberg R:34.58:-70.06:30.26:false:false:true:10808
+Lyot A:-48.99:79.94:38.39:false:false:true:10985
+Lyot F:-52.34:82.34:20.73:false:false:true:10990
+Lyot H:-51.50:78.00:63.59:false:false:true:10991
+Lyot L:-54.25:83.15:80.08:false:false:true:10992
+Lyot M:-53.45:86.68:26.32:false:false:true:10993
+Lyot R:-46.17:87.34:32.47:false:false:true:10996
+Lyot S:-46.12:85.57:29.84:false:false:true:10997
+Maclaurin A:-3.23:67.56:29.10:false:false:true:11000
+Maclaurin B:-3.68:71.50:36.07:false:false:true:11001
+Maclaurin C:-1.25:69.40:30.60:false:false:true:11002
+Maclaurin E:-3.50:65.61:25.08:false:false:true:11004
+Maclaurin H:-1.58:64.10:41.96:false:false:true:11006
+Maclaurin K:-0.97:66.81:34.70:false:false:true:11008
+Maclaurin L:-1.41:71.48:28.28:false:false:true:11009
+Maclaurin M:-4.88:69.18:42.13:false:false:true:11010
+Maclaurin N:-3.82:68.39:30.67:false:false:true:11011
+Maclaurin O:-0.14:67.56:41.47:false:false:true:11012
+Maclaurin P:-6.11:69.45:31.93:false:false:true:11013
+Maclaurin T:-1.86:65.34:33.33:false:false:true:11014
+Maclaurin W:0.59:68.22:22.19:false:false:true:11016
+Malapert A:-80.18:-3.79:33.33:false:false:true:11081
+Malapert B:-78.79:-2.93:32.72:false:false:true:11082
+Malapert C:-80.98:10.08:38.99:false:false:true:11083
+Malapert K:-78.70:6.37:39.16:false:false:true:11086
+Mallet A:-45.99:53.98:28.19:false:false:true:11087
+Mallet B:-46.71:52.17:32.04:false:false:true:11088
+Mallet C:-44.02:53.90:34.78:false:false:true:11089
+Mallet D:-46.09:56.90:41.25:false:false:true:11090
+Mallet J:-48.79:55.99:55.87:false:false:true:11092
+Mallet K:-47.62:57.15:42.67:false:false:true:11093
+Manzinus B:-63.70:21.12:27.71:false:false:true:11112
+Manzinus C:-69.99:21.68:24.20:false:false:true:11113
+Manzinus D:-69.38:24.21:32.86:false:false:true:11114
+Manzinus U:-68.65:34.40:20.72:false:false:true:11129
+Marinus A:-39.92:73.27:25.24:false:false:true:11157
+Marinus B:-39.67:74.62:58.24:false:false:true:11158
+Marinus C:-38.05:73.47:37.40:false:false:true:11159
+Marinus G:-40.44:76.59:23.38:false:false:true:11163
+Marinus M:-37.44:80.77:28.39:false:false:true:11166
+Marinus R:-38.02:75.48:44.12:false:false:true:11168
+Mercurius C:47.59:59.66:29.26:false:false:true:11343
+Mercurius D:46.13:69.00:69.48:false:false:true:11344
+Mercurius E:49.76:73.43:24.83:false:false:true:11345
+Mercurius M:50.85:74.12:41.52:false:false:true:11352
+Messala A:36.57:53.82:24.88:false:false:true:11376
+Messala D:40.52:67.89:28.69:false:false:true:11379
+Messala E:39.99:64.95:38.83:false:false:true:11380
+Messala F:38.85:64.38:32.25:false:false:true:11381
+Messala G:39.07:68.91:30.70:false:false:true:11382
+Meton C:70.45:18.87:86.12:false:false:true:11399
+Meton D:72.16:24.46:78.77:false:false:true:11400
+Meton E:75.19:15.25:43.28:false:false:true:11401
+Meton F:72.01:14.03:49.61:false:false:true:11402
+Moigno B:64.64:26.11:24.27:false:false:true:11458
+Moigno D:65.19:27.59:23.88:false:false:true:11460
+Moretus A:-70.42:-13.98:34.57:false:false:true:11474
+Mouchez A:80.89:-30.37:49.90:false:false:true:11493
+Mutus C:-61.32:27.22:32.88:false:false:true:11507
+Mutus D:-58.50:23.25:21.43:false:false:true:11508
+Mutus E:-65.52:36.00:22.03:false:false:true:11509
+Mutus F:-66.27:34.18:41.67:false:false:true:11510
+Mutus H:-63.68:24.11:20.50:false:false:true:11512
+Mutus M:-59.21:24.32:20.31:false:false:true:11516
+Mutus R:-60.88:23.99:26.64:false:false:true:11521
+Mutus S:-60.62:22.02:24.92:false:false:true:11522
+Mutus T:-59.23:21.26:31.36:false:false:true:11523
+Mutus V:-63.08:31.46:22.00:false:false:true:11524
+Mutus X:-67.10:36.62:20.65:false:false:true:11526
+Mutus Y:-64.87:34.96:24.10:false:false:true:11527
+Mutus Z:-64.10:34.63:30.25:false:false:true:11528
+Nansen A:82.83:65.00:44.92:false:false:true:11531
+Nansen C:83.44:55.42:33.21:false:false:true:11532
+Nansen D:83.88:65.81:21.66:false:false:true:11533
+Nansen F:84.95:62.44:61.62:false:false:true:11535
+Nearch A:-60.20:40.16:42.46:false:false:true:11571
+Nearch B:-61.07:35.91:40.49:false:false:true:11572
+Nearch C:-62.14:35.51:37.58:false:false:true:11573
+Nearch L:-58.57:35.60:23.69:false:false:true:11581
+Neper D:9.27:80.94:38.21:false:false:true:11591
+Neumayer A:-75.08:73.88:34.13:false:false:true:11598
+Neumayer M:-71.73:80.36:35.44:false:false:true:11599
+Neumayer N:-70.54:78.40:38.79:false:false:true:11600
+Neumayer P:-70.59:83.49:23.08:false:false:true:11601
+Newton A:-80.05:-20.82:62.26:false:false:true:11610
+Newton B:-81.45:-16.72:45.98:false:false:true:11611
+Newton C:-74.44:-14.23:35.97:false:false:true:11612
+Newton D:-76.09:-15.32:34.82:false:false:true:11613
+Newton G:-78.08:-18.96:62.47:false:false:true:11616
+Nöggerath G:-50.27:-45.94:23.15:false:false:true:11655
+Nöggerath H:-49.57:-48.07:25.67:false:false:true:11656
+Oenopides B:58.56:-68.93:36.98:false:false:true:11686
+Oenopides R:55.60:-67.89:61.99:false:false:true:11690
+Oken A:-43.34:71.41:35.45:false:false:true:11699
+Oken F:-44.49:71.38:24.63:false:false:true:11701
+Oken N:-42.60:74.67:38.23:false:false:true:11704
+Olbers D:10.23:-78.03:100.03:false:false:true:11707
+Olbers K:6.81:-78.28:23.77:false:false:true:11710
+Olbers M:8.00:-81.18:39.78:false:false:true:11711
+Olbers N:9.03:-79.82:21.10:false:false:true:11712
+Olbers Y:6.46:-83.73:20.16:false:false:true:11716
+Palitzsch A:-26.96:65.68:33.10:false:false:true:11755
+Palitzsch B:-26.41:68.39:37.94:false:false:true:11756
+Pascal A:72.92:-75.04:29.31:false:false:true:11846
+Pascal F:75.66:-76.21:27.47:false:false:true:11847
+Peirescius C:-46.47:71.73:44.03:false:false:true:11885
+Peirescius D:-48.17:72.11:42.80:false:false:true:11886
+Peirescius G:-48.10:67.78:28.09:false:false:true:11887
+Pentland A:-67.32:13.25:44.01:false:false:true:11890
+Pentland B:-66.18:13.93:28.21:false:false:true:11891
+Pentland C:-65.06:16.43:32.13:false:false:true:11892
+Pentland D:-63.22:13.96:31.30:false:false:true:11893
+Pentland DA:-62.93:14.37:52.40:false:false:true:11894
+Pentland L:-65.85:17.77:22.29:false:false:true:11899
+Pentland N:-63.65:17.19:23.48:false:false:true:11901
+Petermann D:77.15:66.52:33.57:false:false:true:11919
+Petermann R:74.78:55.61:118.38:false:false:true:11921
+Phillips B:-23.21:70.59:41.08:false:false:true:11934
+Phillips D:-25.04:70.80:61.88:false:false:true:11936
+Phillips W:-25.15:72.23:61.65:false:false:true:11941
+Philolaus C:71.23:-32.82:98.14:false:false:true:11943
+Philolaus D:74.37:-27.66:91.35:false:false:true:11944
+Philolaus G:69.18:-23.82:102.68:false:false:true:11947
+Phocylides C:-50.95:-52.74:46.04:false:false:true:11952
+Phocylides E:-55.42:-57.73:34.50:false:false:true:11954
+Phocylides F:-54.75:-57.58:28.00:false:false:true:11955
+Phocylides J:-54.05:-62.91:21.47:false:false:true:11957
+Piazzi C:-37.15:-62.75:28.04:false:false:true:11970
+Pingré C:-58.36:-68.46:22.57:false:false:true:12034
+Pingré S:-60.33:-82.39:71.53:false:false:true:12046
+Poncelet A:79.58:-75.58:30.96:false:false:true:12219
+Poncelet C:77.56:-74.50:67.95:false:false:true:12221
+Poncelet D:77.77:-70.83:22.75:false:false:true:12222
+Pontécoulant B:-57.97:58.54:37.25:false:false:true:12268
+Pontécoulant C:-55.68:59.23:31.71:false:false:true:12269
+Pontécoulant E:-60.51:64.95:43.62:false:false:true:12271
+Pontécoulant F:-57.60:68.17:68.68:false:false:true:12272
+Pontécoulant G:-57.52:60.44:42.25:false:false:true:12273
+Pontécoulant J:-61.74:64.26:39.54:false:false:true:12275
+Pythagoras D:64.51:-72.36:28.79:false:false:true:12388
+Rayleigh C:31.44:85.77:26.13:false:false:true:12453
+Rayleigh D:29.03:89.79:22.30:false:false:true:12454
+Reimarus A:-48.85:59.93:29.42:false:false:true:12508
+Reimarus R:-47.65:64.00:33.22:false:false:true:12513
+Reimarus T:-48.33:63.43:28.08:false:false:true:12515
+Reimarus U:-48.57:62.30:22.05:false:false:true:12516
+Repsold B:53.09:-75.92:45.67:false:false:true:12540
+Repsold C:48.73:-73.78:135.09:false:false:true:12541
+Repsold G:50.55:-80.65:43.98:false:false:true:12542
+Riccioli C:0.58:-73.20:31.55:false:false:true:12573
+Riccioli F:-8.73:-73.89:30.27:false:false:true:12575
+Riccioli K:-2.32:-77.63:40.76:false:false:true:12578
+Riemann B:41.41:85.56:26.26:false:false:true:12607
+Riemann J:37.42:89.79:48.54:false:false:true:12608
+Rocca A:-13.76:-70.32:64.25:false:false:true:12628
+Rocca B:-12.58:-67.46:23.43:false:false:true:12629
+Rocca D:-11.02:-68.09:23.35:false:false:true:12631
+Rocca E:-11.75:-69.59:43.20:false:false:true:12632
+Rocca F:-13.63:-66.72:26.56:false:false:true:12633
+Rocca G:-13.32:-65.02:22.70:false:false:true:12634
+Rocca H:-12.92:-65.53:24.52:false:false:true:12635
+Rocca M:-14.57:-70.89:44.13:false:false:true:12638
+Rocca N:-11.66:-70.33:24.20:false:false:true:12639
+Rocca P:-11.12:-71.89:31.82:false:false:true:12640
+Rocca Q:-15.29:-69.14:58.51:false:false:true:12641
+Rocca R:-11.17:-73.13:34.82:false:false:true:12642
+Rocca W:-10.26:-66.52:104.65:false:false:true:12645
+Rocca Z:-16.23:-75.54:54.36:false:false:true:12646
+Rosenberger A:-53.65:47.17:48.27:false:false:true:12675
+Rosenberger B:-52.06:46.21:33.76:false:false:true:12676
+Rosenberger C:-52.28:42.20:46.67:false:false:true:12677
+Rosenberger D:-57.60:43.04:46.58:false:false:true:12678
+Rosenberger J:-53.04:43.26:20.54:false:false:true:12683
+Rosenberger W:-58.86:42.65:30.82:false:false:true:12689
+Rost A:-56.62:-36.84:44.65:false:false:true:12698
+Rost B:-54.68:-36.30:20.25:false:false:true:12699
+Rost D:-56.63:-31.00:30.55:false:false:true:12700
+Rost M:-55.50:-31.52:26.77:false:false:true:12701
+Russell B:26.39:-78.30:20.49:false:false:true:12741
+Russell R:28.92:-75.43:40.38:false:false:true:12744
+Russell S:29.34:-77.10:24.76:false:false:true:12745
+Scheiner B:-59.70:-33.57:29.10:false:false:true:12854
+Scheiner E:-63.22:-29.33:24.40:false:false:true:12857
+Schickard E:-47.28:-51.67:32.95:false:false:true:12882
+Schickard P:-42.91:-48.50:94.39:false:false:true:12891
+Schiller C:-55.37:-49.31:45.04:false:false:true:12901
+Schiller S:-54.95:-40.42:21.22:false:false:true:12914
+Schlüter A:-9.22:-82.57:36.75:false:false:true:12929
+Schlüter P:0.05:-85.21:20.78:false:false:true:12930
+Schomberger A:-78.61:23.52:29.44:false:false:true:12940
+Schomberger C:-77.17:15.45:40.73:false:false:true:12941
+Schomberger D:-73.38:24.22:23.68:false:false:true:12942
+Schorr A:-20.38:88.17:58.06:false:false:true:12952
+Schorr B:-16.61:88.42:26.75:false:false:true:12953
+Schubert C:1.94:84.64:30.72:false:false:true:12976
+Schubert E:4.25:78.43:27.62:false:false:true:12977
+Schubert F:3.29:77.87:34.45:false:false:true:12978
+Schubert G:4.19:75.34:56.38:false:false:true:12979
+Schubert H:1.64:76.03:27.66:false:false:true:12980
+Schubert J:-0.01:78.94:22.34:false:false:true:12981
+Schubert K:2.41:75.88:30.17:false:false:true:12982
+Schubert N:1.79:72.65:65.13:false:false:true:12983
+Schubert X:0.31:76.75:49.18:false:false:true:12984
+Schumacher B:42.18:59.35:24.17:false:false:true:12985
+Schwabe C:67.74:46.95:29.30:false:false:true:12993
+Scoresby K:76.35:2.95:22.20:false:false:true:13009
+Scoresby M:75.57:8.15:56.52:false:false:true:13010
+Scoresby P:75.89:12.78:22.98:false:false:true:13011
+Scoresby Q:77.48:8.81:38.25:false:false:true:13012
+Scott E:-81.17:35.70:29.22:false:false:true:13015
+Segner B:-57.74:-55.94:36.07:false:false:true:13034
+Seneca B:27.17:77.01:29.47:false:false:true:13049
+Seneca C:26.32:74.48:21.34:false:false:true:13050
+Seneca G:29.48:83.23:20.66:false:false:true:13054
+Short A:-76.94:-1.28:32.49:false:false:true:13078
+Short B:-75.89:-5.17:89.84:false:false:true:13079
+Simpelius A:-69.90:16.10:57.54:false:false:true:13097
+Simpelius B:-75.17:10.10:50.16:false:false:true:13098
+Simpelius C:-72.64:5.38:48.79:false:false:true:13099
+Simpelius D:-71.56:8.29:55.93:false:false:true:13100
+Simpelius E:-70.00:10.60:42.96:false:false:true:13101
+Simpelius F:-68.69:16.73:27.08:false:false:true:13102
+Simpelius G:-71.78:22.76:22.32:false:false:true:13103
+Simpelius H:-67.94:15.34:28.68:false:false:true:13104
+Simpelius K:-74.71:15.35:22.43:false:false:true:13106
+Sirsalis C:-10.35:-64.00:22.42:false:false:true:13119
+Sirsalis G:-13.85:-61.71:24.24:false:false:true:13123
+Sirsalis H:-14.02:-62.50:25.49:false:false:true:13124
+Sirsalis Z:-10.37:-62.04:90.32:false:false:true:13128
+Steinheil F:-45.34:48.30:21.26:false:false:true:13223
+Steinheil Z:-46.41:45.34:21.36:false:false:true:13229
+Strabo B:64.57:55.48:23.26:false:false:true:13291
+Strabo L:64.21:53.48:24.80:false:false:true:13293
+Strabo N:64.77:57.53:24.91:false:false:true:13294
+Struve H:25.18:-83.36:21.17:false:false:true:13325
+Thales E:57.21:43.23:29.41:false:false:true:13436
+Thales F:59.37:42.08:37.02:false:false:true:13437
+Ulugh Beigh C:31.40:-79.24:33.60:false:false:true:13587
+Ulugh Beigh D:31.54:-82.51:21.47:false:false:true:13588
+Vasco da Gama A:12.63:-80.07:22.03:false:false:true:13617
+Vasco da Gama B:15.72:-83.12:25.06:false:false:true:13618
+Vasco da Gama C:11.48:-85.07:46.83:false:false:true:13619
+Vasco da Gama F:13.86:-80.78:55.78:false:false:true:13620
+Vasco da Gama P:12.00:-80.34:102.54:false:false:true:13621
+Vasco da Gama R:9.91:-83.51:60.90:false:false:true:13622
+Vasco da Gama S:12.63:-82.94:30.29:false:false:true:13623
+Vega B:-46.23:63.50:31.17:false:false:true:13629
+Vega C:-45.27:64.72:20.14:false:false:true:13630
+Vega D:-44.89:64.47:25.01:false:false:true:13631
+Vendelinus F:-18.49:64.92:32.02:false:false:true:13637
+Vieta A:-30.35:-59.47:34.14:false:false:true:13682
+Vieta B:-30.49:-60.33:39.32:false:false:true:13683
+Vieta T:-32.39:-57.93:28.29:false:false:true:13696
+Vlacq G:-55.00:38.01:27.11:false:false:true:13734
+Voskresenskiy K:28.74:-84.24:36.08:false:false:true:13754
+W. Bond E:63.80:8.96:24.95:false:false:true:13758
+Wargentin A:-47.09:-59.20:20.68:false:false:true:13795
+Watt C:-50.11:51.48:24.81:false:false:true:13809
+Watt D:-50.35:55.46:34.54:false:false:true:13810
+Watt L:-52.65:57.75:32.30:false:false:true:13817
+Watt M:-53.20:59.76:42.66:false:false:true:13818
+Webb C:0.15:63.83:34.34:false:false:true:13826
+Webb J:-0.62:63.99:26.53:false:false:true:13832
+Weigel B:-58.82:-41.53:38.46:false:false:true:13846
+Wexler U:-68.28:82.43:49.77:false:false:true:13876
+Wexler V:-67.97:84.20:20.62:false:false:true:13877
+Wilson C:-71.96:-45.38:25.47:false:false:true:13942
+Wilson E:-72.54:-55.35:24.26:false:false:true:13943
+Xenophanes A:60.07:-84.83:43.18:false:false:true:14000
+Xenophanes F:56.69:-73.46:27.80:false:false:true:14005
+Xenophanes L:54.81:-78.54:22.41:false:false:true:14008
+Young C:-41.56:48.24:29.58:false:false:true:14015
+Young D:-43.49:51.73:45.11:false:false:true:14016
+Zach A:-62.61:4.99:35.33:false:false:true:14020
+Zach D:-62.12:7.85:28.94:false:false:true:14023
+Zach F:-60.16:3.30:28.40:false:false:true:14025
+Zeno A:44.43:69.69:43.98:false:false:true:14056
+Zeno B:44.01:71.09:35.78:false:false:true:14057
+Zeno D:45.14:70.96:29.06:false:false:true:14058
+Zeno V:43.17:69.36:23.84:false:false:true:14067
+Zucchius A:-61.81:-56.27:27.55:false:false:true:14092
+Zucchius B:-61.84:-54.37:24.25:false:false:true:14093
+Zucchius C:-60.88:-45.72:21.31:false:false:true:14094
+Zucchius D:-61.38:-59.14:21.08:false:false:true:14095
+Zucchius E:-61.24:-60.69:20.59:false:false:true:14096
+Zucchius G:-60.48:-57.40:24.05:false:false:true:14098
