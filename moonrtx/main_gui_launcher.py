@@ -41,6 +41,9 @@ from moonrtx.main import (
 # chosen by hand cannot do (see main.resolve_timezone).
 _TIMEZONES = sorted(available_timezones())
 
+# The name of the preset last chosen, loaded again when the launcher opens
+LAST_PRESET_FILE_PATH = os.path.join(DATA_DIRECTORY_PATH, "launcher_preset.json")
+
 
 class CalendarPopup(tk.Toplevel):
     """Simple calendar popup for date selection."""
@@ -141,6 +144,7 @@ class MainWindow(tk.Tk):
         # Freeze window size after layout so status label updates don't resize it
         self.update_idletasks()
         self.geometry(self.geometry())
+        self._load_last_preset()
 
     def _build_ui(self):
 
@@ -293,18 +297,9 @@ class MainWindow(tk.Tk):
         ttk.Radiobutton(frm, text="Decimal", variable=self.coord_mode, value='decimal').grid(row=0, column=2, sticky=tk.W, padx=(4, 0))
         ttk.Radiobutton(frm, text="Sexagesimal", variable=self.coord_mode, value='sexagesimal').grid(row=1, column=2, sticky=tk.W, padx=(4, 0))
 
-        def _set_time_now():
-            # In the timezone the box names, not this machine's: the fields are
-            # read as wall clock in that zone when the renderer starts
-            zone, _ = resolve_timezone(self.tz_combo.get().strip())
-            n = datetime.now(zone) if zone is not None else datetime.now().astimezone()
-            self.date_entry.delete(0, tk.END)
-            self.date_entry.insert(0, n.strftime("%Y-%m-%d"))
-            self.hour_var.set(f"{n.hour:02d}")
-            self.minute_var.set(f"{n.minute:02d}")
-            self.second_var.set(f"{n.second:02d}")
-
-        tk.Button(frm, text="Now", width=12, command=_set_time_now).grid(row=3, column=2, sticky=tk.W, pady=2, padx=(4, 0))
+        tk.Button(frm, text="Now", width=12, command=self._set_time_now).grid(row=3, column=2, sticky=tk.W, pady=2, padx=(4, 0))
+        tk.Button(frm, text="Default", width=12,
+                  command=lambda: self.tz_combo.set(get_localzone_name())).grid(row=4, column=2, sticky=tk.W, pady=2, padx=(4, 0))
         tk.Button(frm, text="Browse", width=12, command=self.browse_elevation).grid(row=8, column=2, sticky=tk.W, pady=2, padx=(4, 0))
         tk.Button(frm, text="Browse", width=12, command=self.browse_color).grid(row=9, column=2, sticky=tk.W, pady=2, padx=(4, 0))
 
@@ -364,8 +359,13 @@ class MainWindow(tk.Tk):
                   command=self._save_preset).pack(side=tk.LEFT, padx=2)
         self.preset_combobox = ttk.Combobox(preset_frame, state="readonly")
         self.preset_combobox.pack(side=tk.LEFT, padx=(10, 4), fill=tk.X, expand=True)
-        tk.Button(preset_frame, text="Load", width=6,
-                  command=self._load_preset).pack(side=tk.LEFT, padx=2)
+        self.preset_combobox.bind("<<ComboboxSelected>>", self._load_preset)
+        # The wheel over the closed box would go through the presets one by one,
+        # each loaded over what is in the form
+        for wheel in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            self.preset_combobox.bind(wheel, lambda _event: "break")
+        tk.Button(preset_frame, text="Reset", width=6,
+                  command=self._reset_form).pack(side=tk.LEFT, padx=2)
 
         # Status messages, on a row of their own so a long one neither squeezes
         # the preset controls nor is cut short by them. The prefix labels the
@@ -567,9 +567,21 @@ class MainWindow(tk.Tk):
              "was saved, and then some fields (e.g. observer coordinates or time)\n"
              "are ignored."),
             (self.preset_name_entry, "Name to save the settings above under."),
-            (self.preset_combobox, "A saved set of settings, put back by Load."),
+            (self.preset_combobox, "A saved set of settings. Choosing one fills the form with it."),
         ):
             ToolTip(widget, hint)
+
+    def _set_time_now(self):
+        """Put the current time in the date and time boxes."""
+        # In the timezone the box names, not this machine's: the fields are
+        # read as wall clock in that zone when the renderer starts
+        zone, _ = resolve_timezone(self.tz_combo.get().strip())
+        n = datetime.now(zone) if zone is not None else datetime.now().astimezone()
+        self.date_entry.delete(0, tk.END)
+        self.date_entry.insert(0, n.strftime("%Y-%m-%d"))
+        self.hour_var.set(f"{n.hour:02d}")
+        self.minute_var.set(f"{n.minute:02d}")
+        self.second_var.set(f"{n.second:02d}")
 
     def _get_presets_dir(self):
         """Get the presets directory path, creating it if it doesn't exist."""
@@ -643,12 +655,31 @@ class MainWindow(tk.Tk):
         except Exception as e:
             messagebox.showerror("Error", f"Failed to save preset: {e}")
 
-    def _load_preset(self):
-        """Load settings from the selected preset."""
-        preset_name = self.preset_combobox.get()
-        if not preset_name:
-            messagebox.showerror("Error", "Please select a preset to load.")
+    def _remember_preset(self, preset_name: str):
+        """Keep the name of the preset just loaded, to be loaded at the next start."""
+        try:
+            with open(LAST_PRESET_FILE_PATH, "w", encoding="utf-8") as f:
+                json.dump({"preset": preset_name}, f)
+        except OSError as e:
+            print(f"Last preset not saved to {LAST_PRESET_FILE_PATH} ({e})")
+
+    def _load_last_preset(self):
+        """Load the preset chosen last, if there was one and it still exists."""
+        try:
+            with open(LAST_PRESET_FILE_PATH, "r", encoding="utf-8") as f:
+                preset_name = json.load(f)["preset"]
+        except FileNotFoundError:
             return
+        except (OSError, ValueError, KeyError, TypeError) as e:
+            print(f"Last preset not read from {LAST_PRESET_FILE_PATH} ({e!r})")
+            return
+        if preset_name in self._get_preset_list():
+            self.preset_combobox.set(preset_name)
+            self._load_preset()
+
+    def _load_preset(self, _event=None):
+        """Load settings from the preset chosen in the list."""
+        preset_name = self.preset_combobox.get()
 
         presets_dir = self._get_presets_dir()
         filepath = os.path.join(presets_dir, f"{preset_name}.json")
@@ -659,88 +690,108 @@ class MainWindow(tk.Tk):
         try:
             with open(filepath, "r", encoding="utf-8") as f:
                 settings = json.load(f)
-
-            # Apply settings to UI
-            self.coord_mode.set(settings.get("coord_mode", "decimal"))
-
-            # The hemisphere is the N/S and E/W box's to say, and it was saved
-            # with the rest: the boxes are filled with what is in the preset and
-            # nothing is read back out of the sign of a coordinate
-            self.lat_dir_var.set(settings.get("lat_dir", "N"))
-            self.lat_decimal.delete(0, tk.END)
-            self.lat_decimal.insert(0, settings.get("lat_decimal", ""))
-
-            self.lon_dir_var.set(settings.get("lon_dir", "E"))
-            self.lon_decimal.delete(0, tk.END)
-            self.lon_decimal.insert(0, settings.get("lon_decimal", ""))
-
-            self.elevation_entry.delete(0, tk.END)
-            self.elevation_entry.insert(0, settings.get("elevation", settings.get("altitude", "0")))
-
-            self.lat_deg.delete(0, tk.END)
-            self.lat_deg.insert(0, settings.get("lat_deg", ""))
-
-            self.lat_min.delete(0, tk.END)
-            self.lat_min.insert(0, settings.get("lat_min", ""))
-
-            self.lat_sec.delete(0, tk.END)
-            self.lat_sec.insert(0, settings.get("lat_sec", ""))
-
-            self.lon_deg.delete(0, tk.END)
-            self.lon_deg.insert(0, settings.get("lon_deg", ""))
-
-            self.lon_min.delete(0, tk.END)
-            self.lon_min.insert(0, settings.get("lon_min", ""))
-
-            self.lon_sec.delete(0, tk.END)
-            self.lon_sec.insert(0, settings.get("lon_sec", ""))
-
-            self._set_time_from_iso(settings.get("time", ""))
-            # Presets written before timezones have none; those keep whatever
-            # zone the box is on, their saved offset having named the instant
-            saved_timezone = settings.get("timezone", "")
-            if saved_timezone:
-                self.tz_combo.set(saved_timezone)
-
-            self.elevation_file.delete(0, tk.END)
-            self.elevation_file.insert(0, settings.get(
-                "elevation_file", DEFAULT_ELEVATION_FILE_LOCAL_PATH))
-
-            self.color_file.delete(0, tk.END)
-            self.color_file.insert(0, settings.get("color_file", DEFAULT_COLOR_FILE_LOCAL_PATH))
-
-            self.downscale.delete(0, tk.END)
-            self.downscale.insert(0, settings.get("downscale", "2"))
-
-            saved_color_downscale = str(settings.get("color_downscale", "1"))
-            self.color_downscale.set(saved_color_downscale
-                                     if saved_color_downscale in self.color_downscale["values"] else "1")
-
-            self.brightness.delete(0, tk.END)
-            self.brightness.insert(0, settings.get("brightness", "100"))
-
-            self.gamma_entry.delete(0, tk.END)
-            self.gamma_entry.insert(0, settings.get("gamma", "2.2"))
-
-            self.time_step_minutes.delete(0, tk.END)
-            self.time_step_minutes.insert(0, settings.get("time_step_minutes", "15"))
-
-            self.init_view_orientation.set(settings.get("init_view_orientation", VIEW_ORIENTATIONS[0]))
-
-            self.parallactic_mode_var.set(bool(settings.get("parallactic_mode", False)))
-
-            self.no_stars_var.set(bool(settings.get("no_stars", False)))
-
-            self.fullscreen_var.set(bool(settings.get("fullscreen", False)))
-
-            self.init_view.delete(0, tk.END)
-            self.init_view.insert(0, settings.get("init_view", ""))
+            self._fill_form(settings)
 
             # Update preset name entry with loaded preset name
             self.preset_name_entry.delete(0, tk.END)
             self.preset_name_entry.insert(0, preset_name)
+            self._remember_preset(preset_name)
         except Exception as e:
             messagebox.showerror("Error", f"Failed to load preset: {e}")
+
+    def _reset_form(self):
+        """
+        Put the whole form back to how the launcher opens with no preset: the
+        defaults, the current time and no preset chosen, at the next start either.
+        """
+        self._fill_form({})
+        self.tz_combo.set(get_localzone_name())
+        self._set_time_now()
+        self.preset_name_entry.delete(0, tk.END)
+        self.preset_combobox.set("")
+        try:
+            os.remove(LAST_PRESET_FILE_PATH)
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            print(f"{LAST_PRESET_FILE_PATH} not removed ({e})")
+
+    def _fill_form(self, settings: dict):
+        """Fill the form from a preset's settings, what they lack going to its default."""
+        self.coord_mode.set(settings.get("coord_mode", "decimal"))
+
+        # The hemisphere is the N/S and E/W box's to say, and it was saved
+        # with the rest: the boxes are filled with what is in the preset and
+        # nothing is read back out of the sign of a coordinate
+        self.lat_dir_var.set(settings.get("lat_dir", "N"))
+        self.lat_decimal.delete(0, tk.END)
+        self.lat_decimal.insert(0, settings.get("lat_decimal", ""))
+
+        self.lon_dir_var.set(settings.get("lon_dir", "E"))
+        self.lon_decimal.delete(0, tk.END)
+        self.lon_decimal.insert(0, settings.get("lon_decimal", ""))
+
+        self.elevation_entry.delete(0, tk.END)
+        self.elevation_entry.insert(0, settings.get("elevation", settings.get("altitude", "0")))
+
+        self.lat_deg.delete(0, tk.END)
+        self.lat_deg.insert(0, settings.get("lat_deg", ""))
+
+        self.lat_min.delete(0, tk.END)
+        self.lat_min.insert(0, settings.get("lat_min", ""))
+
+        self.lat_sec.delete(0, tk.END)
+        self.lat_sec.insert(0, settings.get("lat_sec", ""))
+
+        self.lon_deg.delete(0, tk.END)
+        self.lon_deg.insert(0, settings.get("lon_deg", ""))
+
+        self.lon_min.delete(0, tk.END)
+        self.lon_min.insert(0, settings.get("lon_min", ""))
+
+        self.lon_sec.delete(0, tk.END)
+        self.lon_sec.insert(0, settings.get("lon_sec", ""))
+
+        self._set_time_from_iso(settings.get("time", ""))
+        # Presets written before timezones have none; those keep whatever
+        # zone the box is on, their saved offset having named the instant
+        saved_timezone = settings.get("timezone", "")
+        if saved_timezone:
+            self.tz_combo.set(saved_timezone)
+
+        self.elevation_file.delete(0, tk.END)
+        self.elevation_file.insert(0, settings.get(
+            "elevation_file", DEFAULT_ELEVATION_FILE_LOCAL_PATH))
+
+        self.color_file.delete(0, tk.END)
+        self.color_file.insert(0, settings.get("color_file", DEFAULT_COLOR_FILE_LOCAL_PATH))
+
+        self.downscale.delete(0, tk.END)
+        self.downscale.insert(0, settings.get("downscale", "2"))
+
+        saved_color_downscale = str(settings.get("color_downscale", "1"))
+        self.color_downscale.set(saved_color_downscale
+                                 if saved_color_downscale in self.color_downscale["values"] else "1")
+
+        self.brightness.delete(0, tk.END)
+        self.brightness.insert(0, settings.get("brightness", "100"))
+
+        self.gamma_entry.delete(0, tk.END)
+        self.gamma_entry.insert(0, settings.get("gamma", "2.2"))
+
+        self.time_step_minutes.delete(0, tk.END)
+        self.time_step_minutes.insert(0, settings.get("time_step_minutes", "15"))
+
+        self.init_view_orientation.set(settings.get("init_view_orientation", VIEW_ORIENTATIONS[0]))
+
+        self.parallactic_mode_var.set(bool(settings.get("parallactic_mode", False)))
+
+        self.no_stars_var.set(bool(settings.get("no_stars", False)))
+
+        self.fullscreen_var.set(bool(settings.get("fullscreen", False)))
+
+        self.init_view.delete(0, tk.END)
+        self.init_view.insert(0, settings.get("init_view", ""))
 
     def _get_time_iso(self):
         """
