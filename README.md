@@ -99,7 +99,7 @@ The finished map is saved in `moonrtx/data`. Load it with `--elevation-file` and
 **D** - Toggle scale bar (kilometres, at the centre of the view)  
 **F** - Search for Moon features (craters, mounts etc.) or go to lat lon  
 **A** - Find clair-obscur events (Lunar X, Jewelled Handle, Rupes Recta ...)  
-**E** - Find lunar eclipses  
+**E** - Find eclipses of the Moon and the Sun  
 **U** - Chart when the Moon is up over the coming month  
 **K** - Open observation planner (terminator / libration) for Moon feature in status bar  
 **I** - Open USGS web page for Moon feature in status bar  

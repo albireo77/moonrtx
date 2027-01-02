@@ -1155,6 +1155,238 @@ def find_lunar_eclipses(start_local: datetime, days: float) -> list[dict]:
     return eclipses
 
 
+# Solar eclipses. Skyfield has no finder for these, so the new moons are searched
+# for here, and the Moon's shadow followed past the Earth at each: whether it
+# meets the Earth at all, and whether as its dark core, which is a total eclipse
+# somewhere, or as the cone beyond the core's tip, an annular one. What the
+# observer sees is another matter, worked out from the Sun and Moon in that sky.
+# The Sun and the Moon are the sizes the renderer draws them, so a listed
+# eclipse and its picture are the same one.
+SOLAR_ECLIPSE_KINDS = ("Partial", "Annular", "Hybrid", "Total")
+_ECLIPSE_SUN_RADIUS_KM = 695700.0                     # MoonRenderer.SUN_RADIUS_KM
+_ECLIPSE_MOON_LIMB_KM = MOON_REFERENCE_RADIUS_M / 1000.0
+# The dark core is cast by a Moon a little smaller, the Sun still shining
+# through the valleys on the limb; the size NASA's catalogue tells the total
+# eclipses from the annular ones by
+_ECLIPSE_MOON_VALLEYS_KM = 0.272281 * 6378.137
+# How near the Earth's centre, in equatorial radii, a shadow cone has to pass to
+# touch the Earth, flattened as it is (Meeus, Astronomical Algorithms, ch. 54)
+_ECLIPSE_EARTH_REACH = 0.9972
+# The Sun's centre when its upper limb is on the horizon, refraction allowed
+# for, as the almanac has it for sunrise and sunset
+_SUNRISE_DEGREES = -50.0 / 60.0
+
+
+def _moon_shadow_geometry(t) -> tuple:
+    """
+    The Moon's shadow at the Earth, vectorized over a time array: how far its
+    axis passes from the Earth's centre, the radius of the penumbra there, that
+    of the umbra - below zero for the dark core, above it past the core's tip -
+    and how much smaller the umbra's is for each radius nearer the Moon. All in
+    the Earth's equatorial radii.
+    """
+    earth_at = _earth.at(t)
+    sun = earth_at.observe(_sun).apparent().position.km
+    moon = earth_at.observe(_moon).apparent().position.km
+    along = moon - sun
+    sun_to_moon = np.linalg.norm(along, axis=0)
+    along = along / sun_to_moon
+    past_moon = -np.sum(moon * along, axis=0)         # from the Moon on to the Earth
+    axis = np.linalg.norm(moon + past_moon * along, axis=0)
+    sin_penumbra = (_ECLIPSE_SUN_RADIUS_KM + _ECLIPSE_MOON_LIMB_KM) / sun_to_moon
+    sin_umbra = (_ECLIPSE_SUN_RADIUS_KM - _ECLIPSE_MOON_VALLEYS_KM) / sun_to_moon
+    penumbra = (past_moon * sin_penumbra + _ECLIPSE_MOON_LIMB_KM) / np.sqrt(1 - sin_penumbra ** 2)
+    umbra = (past_moon * sin_umbra - _ECLIPSE_MOON_VALLEYS_KM) / np.sqrt(1 - sin_umbra ** 2)
+    radius = _EARTH_EQUATORIAL_RADIUS_KM
+    return axis / radius, penumbra / radius, umbra / radius, sin_umbra / np.sqrt(1 - sin_umbra ** 2)
+
+
+def _solar_eclipse_kind(axis: np.ndarray, umbra: np.ndarray, taper: np.ndarray) -> str:
+    """
+    The most an eclipse comes to anywhere on the Earth (one of
+    SOLAR_ECLIPSE_KINDS), from the shadow sampled all through it: hybrid when
+    it is total along part of its track and annular along the rest.
+    """
+    i = int(np.argmin(axis))
+    if axis[i] >= _ECLIPSE_EARTH_REACH:
+        # The axis misses, but the edge of the core may yet graze a pole
+        if axis[i] >= _ECLIPSE_EARTH_REACH + abs(umbra[i]):
+            return "Partial"
+        return "Total" if umbra[i] < 0.0 else "Annular"
+    track = np.flatnonzero(axis < _ECLIPSE_EARTH_REACH)
+    # Where the track begins and ends the ground is as far from the Moon as the
+    # Earth's centre; in between it stands nearer, and the core is wider there
+    ends = max(umbra[track[0]], umbra[track[-1]])
+    nearer = np.sqrt(np.maximum(0.0, 1.0 - axis[track] ** 2))
+    if ends < 0.0:
+        return "Total"
+    return "Hybrid" if np.min(umbra[track] - nearer * taper[track]) < 0.0 else "Annular"
+
+
+def _sun_covered(t) -> tuple:
+    """
+    The Sun and the Moon in the observer's sky, vectorized over a time array:
+    the separation of their centres, the Sun's radius and the Moon's, and the
+    Sun's altitude without refraction. Radians, the altitude degrees.
+    """
+    observer_at = _observer.at(t)
+    sun = observer_at.observe(_sun).apparent()
+    moon = observer_at.observe(_moon).apparent()
+    return (sun.separation_from(moon).radians,
+            np.arcsin(_ECLIPSE_SUN_RADIUS_KM / sun.distance().km),
+            np.arcsin(_ECLIPSE_MOON_LIMB_KM / moon.distance().km),
+            sun.altaz()[0].degrees)
+
+
+def _covered_share(separation: float, sun: float, moon: float) -> float:
+    """The share of the Sun's disk the Moon's hides, from their radii and separation."""
+    if separation >= sun + moon:
+        return 0.0
+    if separation <= abs(sun - moon):
+        return min(1.0, (moon / sun) ** 2)
+    # Two circular segments, one of each disk, either side of the line through
+    # the points where their edges cross
+    at_sun = math.acos((separation ** 2 + sun ** 2 - moon ** 2) / (2 * separation * sun))
+    at_moon = math.acos((separation ** 2 + moon ** 2 - sun ** 2) / (2 * separation * moon))
+    area = (sun ** 2 * (at_sun - math.sin(2 * at_sun) / 2)
+            + moon ** 2 * (at_moon - math.sin(2 * at_moon) / 2))
+    return area / (math.pi * sun ** 2)
+
+
+def _least(dts: list, values: np.ndarray) -> datetime:
+    """The moment a sampled quantity is least, placed between the samples by a parabola."""
+    i = int(np.argmin(values))
+    if not 0 < i < len(dts) - 1:
+        return dts[i]
+    before, at, after = (float(v) for v in values[i - 1:i + 2])
+    return dts[i] + (dts[i + 1] - dts[i]) * ((before - after) / (2 * (before - 2 * at + after)))
+
+
+def _solar_eclipse_here(dts: list) -> dict:
+    """
+    What the observer sees of a solar eclipse that falls within these moments,
+    a minute apart, or None when nothing of it: see find_solar_eclipses, "here".
+    """
+    separation, sun, moon, sun_alt = _sun_covered(_timescale.from_datetimes(dts))
+    partial = _crossings(dts, separation - (sun + moon))
+    if len(partial) < 2:
+        return None
+    c1, c4 = partial[0], partial[-1]
+
+    # The square of the separation, for it goes as a parabola does where the
+    # separation itself comes to a point
+    deepest = _least(dts, separation ** 2)
+    i = int(np.argmin(separation))
+    c2 = c3 = None
+    if separation[i] < 2 * abs(moon[i] - sun[i]) + 0.05 * sun[i]:
+        # Totality may be over within a minute, so it is looked for by seconds
+        close = [deepest + timedelta(seconds=2 * k) for k in range(-240, 241)]
+        separation, sun, moon, _ = _sun_covered(_timescale.from_datetimes(close))
+        central = _crossings(close, separation - np.abs(moon - sun))
+        if len(central) >= 2:
+            c2, c3 = central[0], central[-1]
+
+    # The deepest of it there is to see: at its greatest if the Sun is up then,
+    # and otherwise as the Sun rises or sets with the eclipse going on
+    edges = [when for when in _crossings(dts, sun_alt - _SUNRISE_DEGREES) if c1 < when < c4]
+    moments = [c1, deepest, c4] + edges
+    separations, suns, moons, altitudes = _sun_covered(_timescale.from_datetimes(moments))
+    depth = (suns + moons - separations) / (2 * suns)
+    up = altitudes > _SUNRISE_DEGREES
+    seen = [k for k in range(len(moments)) if k >= 3 or up[k]]
+    if not seen:
+        return None
+    best = max(seen, key=lambda k: depth[k])
+    separation, sun, moon = float(separations[best]), float(suns[best]), float(moons[best])
+    kind = "Partial"
+    if separation <= abs(moon - sun):
+        kind = "Total" if moon >= sun else "Annular"
+    return {
+        "greatest": moments[best],
+        "sun_up_at_greatest": best == 1,
+        "kind": kind,
+        "magnitude": float(depth[best]),
+        "covered": _covered_share(separation, sun, moon),
+        "sun_alt": float(_observer.at(_timescale.from_datetime(moments[best])).observe(_sun)
+                         .apparent().altaz(temperature_C="standard")[0].degrees),
+        "contacts": {"C1": c1, "C2": c2, "C3": c3, "C4": c4},
+        "visible_start": c1 if up[0] else min(edges),
+        "visible_end": c4 if up[2] else max(edges),
+    }
+
+
+def find_solar_eclipses(start_local: datetime, days: float) -> list[dict]:
+    """
+    The solar eclipses over a span, anywhere on the Earth, and what the
+    observer sees of each. One going on as the span opens is among them, until
+    it is over in the observer's sky, or on the Earth if nothing is seen of it.
+
+    Parameters
+    ----------
+    start_local : datetime
+        Timezone-aware start of the span
+    days : float
+        Its length (clamped to the bundled kernel range)
+
+    Returns
+    -------
+    list[dict]
+        One per eclipse, in time order: "greatest" (UTC, when the axis of the
+        Moon's shadow passes nearest the Earth's centre), "kind" (one of
+        SOLAR_ECLIPSE_KINDS, the most it comes to anywhere), "start" and "end"
+        (UTC, when it begins and ends on the Earth), and "here", None when
+        nothing of it is seen from the observer's site, or otherwise: "greatest"
+        (UTC, when most of the Sun is hidden while it is up),
+        "sun_up_at_greatest" (False when it is deeper still with the Sun below
+        the horizon), "kind" (what it comes to there, "Partial", "Annular" or
+        "Total"), "magnitude" and "covered" (the share of the Sun's diameter and
+        of its area hidden then), "sun_alt" (degrees, then),
+        "contacts" - "C1" to "C4", UTC, the Moon's limb meeting the Sun's, C2
+        and C3 None unless it is total or annular, and whether or not the Sun
+        is up - and "visible_start" and "visible_end", the part from C1 to C4
+        with the Sun up.
+    """
+    from skyfield import searchlib
+    start_utc = _validate_supported_datetime(start_local)
+    end_utc = min(start_utc + timedelta(days=days), SKYFIELD_MOON_FRAME_END_UTC)
+
+    def apart(t):
+        """The Moon's angle from the Sun, from the Earth's centre: least at new moon."""
+        earth = _earth.at(t)
+        return (_sun.at(t) - earth).separation_from(_moon.at(t) - earth).degrees
+    apart.step_days = 4.0
+
+    # To within a minute or so, the grid below placing the rest. Past both ends,
+    # for an eclipse that only just reaches into the span
+    new_moons, separations = searchlib.find_minima(
+        _timescale.from_datetime(start_utc - _ECLIPSE_HALF_SPAN),
+        _timescale.from_datetime(end_utc + _ECLIPSE_HALF_SPAN), apart, epsilon=1.0 / 1440)
+
+    eclipses = []
+    for new_moon, separation in zip(new_moons.utc_datetime(), separations):
+        # No eclipse anywhere with the Moon over 1.6 degrees from the Sun
+        if separation > 1.7:
+            continue
+        steps = int(2 * _ECLIPSE_HALF_SPAN / timedelta(minutes=1)) + 1
+        dts = [new_moon - _ECLIPSE_HALF_SPAN + timedelta(minutes=k) for k in range(steps)]
+        axis, penumbra, umbra, taper = _moon_shadow_geometry(_timescale.from_datetimes(dts))
+        on_earth = _crossings(dts, axis - (_ECLIPSE_EARTH_REACH + penumbra))
+        if len(on_earth) < 2 or on_earth[0] > end_utc:
+            continue
+        here = _solar_eclipse_here(dts)
+        if (on_earth[-1] if here is None else here["visible_end"]) < start_utc:
+            continue
+        eclipses.append({
+            "greatest": _least(dts, axis ** 2),
+            "kind": _solar_eclipse_kind(axis, umbra, taper),
+            "start": on_earth[0],
+            "end": on_earth[-1],
+            "here": here,
+        })
+    return eclipses
+
+
+
 def _horizon_crossings(found: tuple) -> list[datetime]:
     """
     UTC times of the genuine horizon crossings in a find_risings/find_settings

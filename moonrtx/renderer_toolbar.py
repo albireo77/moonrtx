@@ -158,7 +158,7 @@ class ToolbarMixin:
         # Finding
         button("🔍", 'f', "Search for Moon features or go to lat lon (F)")
         button("◐", 'a', "Find clair-obscur events (A)")
-        button("◉", 'e', "Find lunar eclipses (E)")
+        button("◉", 'e', "Find eclipses of the Moon and the Sun (E)")
         button("⌓", 'u', "Chart when the Moon is up over the coming month (U)")
 
         # On the Moon

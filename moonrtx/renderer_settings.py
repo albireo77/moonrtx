@@ -63,6 +63,7 @@ class SettingsMixin:
             "_moon_alt_min": lambda v: (isinstance(v, (int, float)) and not isinstance(v, bool)
                                         and float(v).is_integer()
                                         and 0 <= v <= self.MOON_ALT_MIN_MAX),
+            "_eclipse_of": lambda v: v in ("moon", "sun"),
             "_eclipse_visible_only": flag,
             "_eclipse_penumbral": flag,
             "_planner_dark_only": flag,

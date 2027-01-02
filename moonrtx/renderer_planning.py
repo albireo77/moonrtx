@@ -26,6 +26,7 @@ from tkinter import ttk
 import tkinter.font as tkfont
 from tkinter import filedialog, messagebox
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 from typing import Callable, NamedTuple, Optional
 
 from moonrtx import astro
@@ -104,9 +105,10 @@ class PlanningMixin:
     }
 
     CLAIR_OBSCUR_SCAN_DAYS = 120
-    # Lunar eclipse finder: how far ahead it looks. Two to five eclipses come a
-    # year, and only some are up in a given sky, so a decade gives a list
-    # worth having. See astro.find_lunar_eclipses.
+    # Eclipse finder: how far ahead it looks. Two to five eclipses of the Moon
+    # come a year, and as many of the Sun, and only some are up in a given sky,
+    # so a decade gives a list worth having. See astro.find_lunar_eclipses and
+    # astro.find_solar_eclipses.
     ECLIPSE_SCAN_YEARS = 10
     CLAIR_OBSCUR_STEP_MINUTES = 30
     CLAIR_OBSCUR_ALL_EVENTS = "All events"
@@ -126,8 +128,10 @@ class PlanningMixin:
     # MOON_ALT_MIN_MAX, past which few nights would qualify anywhere
     _moon_alt_min = 5
     MOON_ALT_MIN_MAX = 80
-    # The lunar eclipse finder's, kept the same way: only the eclipses the
-    # Moon is up for, and the penumbral ones among them, which are hard to see
+    # The eclipse finder's, kept the same way: whether it lists the eclipses of
+    # the "moon" or of the "sun", only the ones seen from the observer's place,
+    # and the penumbral ones of the Moon among them, which are hard to see
+    _eclipse_of = "moon"
     _eclipse_visible_only = True
     _eclipse_penumbral = True
     # The observation planner's dark-sky filter, kept the same way. The feature
@@ -1174,55 +1178,150 @@ class PlanningMixin:
 
     def eclipse_dialog(self):
         """
-        List the coming lunar eclipses - their kind, how deep they go, and how
-        much of each the observer's own sky has the Moon up for - and let the
-        user take the app to one. "Go to selected" goes to the greatest
-        eclipse and leaves the view as it is; the window stays open, as the
-        other finders do, so one eclipse after another can be looked at.
+        List the coming eclipses, of the Moon or of the Sun as chosen in the
+        window - their kind, how deep they go, and how much of each the
+        observer's own sky shows - and let the user take the app to one. "Go to
+        selected" goes to the greatest eclipse and leaves the view as it is;
+        the window stays open, as the other finders do, so one eclipse after
+        another can be looked at.
         """
         if self.rt is None:
             return
 
+        views = {"moon": self._lunar_eclipses_view(), "sun": self._solar_eclipses_view()}
         eclipses = []                    # results currently listed
+        # Each kind is searched for once, as it is first shown - a decade takes
+        # a second or so - and only sifted again when a box is ticked. Both from
+        # the moment the window opened at, which going to a result moves on from
+        opened_at = self.dt_local
+        searched = {}
 
-        # Laid out as the clair-obscur finder's columns are, h☾ the Moon's
-        # altitude in the observer's sky at greatest eclipse, its field one
-        # narrower in the header to take the sign's extra width
-        header = (f"{'Greatest (local)':<22}{'Type':<11}{'Umbral':>6}{'Penumbral':>11}  "
-                  f"{'Visible here':<14}{'h☾':<7}  {'Sky':<8}")
-
-        dialog = self._results_frame(
-            "Lunar eclipses",
-            f"Eclipses of the Moon over the next {self.ECLIPSE_SCAN_YEARS} years",
-            len(header), remember=self.ECLIPSE_WINDOW)
+        dialog = self._results_frame("Eclipses", "",
+                                     max(len(view.header) for view in views.values()),
+                                     remember=self.ECLIPSE_WINDOW)
         win, listbox, desc_var = dialog.win, dialog.listbox, dialog.description
-        dialog.header.set(header)
 
         filter_row = dialog.controls
+        of_var = tk.StringVar(value=self._eclipse_of)
         visible_only_var = tk.BooleanVar(value=self._eclipse_visible_only)
         penumbral_var = tk.BooleanVar(value=self._eclipse_penumbral)
-        ttk.Checkbutton(filter_row, variable=visible_only_var,
-                        text="Only when the Moon is up in my sky",
-                        command=lambda: rescan()).pack(side=tk.LEFT)
-        # Room between the two, measured in the lettering (see the planner)
+        # Room between the choices, measured in the lettering (see the planner)
         gap = 2 * tkfont.Font(font='TkDefaultFont').measure('0')
-        ttk.Checkbutton(filter_row, variable=penumbral_var,
-                        text="Penumbral too",
-                        command=lambda: rescan()).pack(side=tk.LEFT, padx=(gap, 0))
+        tk.Label(filter_row, text="Show:", anchor='w').pack(side=tk.LEFT)
+        for value, label in (("moon", "Moon"), ("sun", "Sun")):
+            ttk.Radiobutton(filter_row, text=label, value=value, variable=of_var,
+                            command=lambda: rescan()).pack(side=tk.LEFT, padx=(0, gap))
+        visible_only_box = ttk.Checkbutton(filter_row, variable=visible_only_var,
+                                           command=lambda: rescan())
+        visible_only_box.pack(side=tk.LEFT)
+        penumbral_box = ttk.Checkbutton(filter_row, variable=penumbral_var,
+                                        text="Penumbral too",
+                                        command=lambda: rescan())
 
-        def clock(moment) -> str:
-            return "-" if moment is None else f"{self.in_observer_clock(moment):%H:%M}"
+        def search(of: str) -> tuple:
+            """The eclipses of that kind, and why there are none if the search failed."""
+            if of not in searched:
+                try:
+                    searched[of] = (views[of].find(opened_at, 365.25 * self.ECLIPSE_SCAN_YEARS), None)
+                except ValueError as e:
+                    # Scan start outside the bundled ephemeris kernel range
+                    searched[of] = ([], str(e))
+            return searched[of]
 
-        def visible_span(e) -> str:
-            if e["visible_start"] is None:
-                return "-"
-            return f"{clock(e['visible_start'])}-{clock(e['visible_end'])}"
-
-        def show_description(event=None):
+        def selected():
             selection = listbox.curselection()
             if not (eclipses and selection and selection[0] < len(eclipses)):
+                return None
+            return eclipses[selection[0]]
+
+        def show_description(event=None):
+            e = selected()
+            if e is not None:
+                desc_var.set(views[self._eclipse_of].describe(e))
+
+        def rescan():
+            nonlocal eclipses
+            listbox.delete(0, tk.END)
+            self._eclipse_of = of_var.get()
+            self._eclipse_visible_only = visible_only_var.get()
+            self._eclipse_penumbral = penumbral_var.get()
+            view = views[self._eclipse_of]
+            dialog.caption.set(f"{view.caption} over the next {self.ECLIPSE_SCAN_YEARS} years")
+            dialog.header.set(view.header)
+            visible_only_box.config(text=view.visible_only)
+            # Only the Moon's are ever penumbral
+            if self._eclipse_of == "moon":
+                penumbral_box.pack(side=tk.LEFT, padx=(gap, 0))
+            else:
+                penumbral_box.pack_forget()
+
+            found, failed = search(self._eclipse_of)
+            if failed is not None:
+                eclipses = []
+                desc_var.set(failed)
                 return
-            e = eclipses[selection[0]]
+            eclipses = [e for e in found
+                        if (self._eclipse_penumbral or e["kind"] != "Penumbral")
+                        and (not self._eclipse_visible_only or view.seen(e))]
+
+            if not eclipses:
+                desc_var.set("")
+                message = "  No eclipses found in the scanned period."
+                if self._eclipse_visible_only:
+                    message += f"  Untick the first box to include {view.unseen}."
+                listbox.insert(tk.END, message)
+                return
+
+            for e in eclipses:
+                listbox.insert(tk.END, view.row(e))
+            listbox.selection_set(0)
+            show_description()
+
+        def go_to(event=None):
+            e = selected()
+            if e is not None:
+                self._go_to_moment(self.in_observer_clock(views[self._eclipse_of].moment(e)))
+
+        listbox.bind('<<ListboxSelect>>', show_description)
+        listbox.bind('<Double-Button-1>', go_to)
+        listbox.bind('<Return>', go_to)
+
+        def results_for_export():
+            """The listed eclipses as a table and as calendar entries."""
+            view = views[self._eclipse_of]
+            exported = [view.export(e) for e in eclipses]
+            return view.columns, [row for row, _ in exported], [entry for _, entry in exported]
+
+        self._results_actions(dialog, go_to, results_for_export,
+                              lambda: views[self._eclipse_of].file_name)
+
+        rescan()
+
+        # Not modal, so the renderer's mouse stays in use while the list is
+        # open; the keys that would open another window over it stay held
+        # (see moon_renderer.window_holds_key)
+        # Tall enough at first for the whole list
+        self._show_results_window(win, self.ECLIPSE_WINDOW, listbox=listbox, rows=listbox.size())
+
+    def _eclipse_clock(self, moment, seconds: bool = False) -> str:
+        """The observer's hour of a moment of an eclipse, a dash when it has none."""
+        if moment is None:
+            return "-"
+        return f"{self.in_observer_clock(moment):{'%H:%M:%S' if seconds else '%H:%M'}}"
+
+    def _eclipse_span(self, seen: Optional[dict]) -> str:
+        """The part of an eclipse seen from here, a dash when there is none."""
+        if seen is None or seen["visible_start"] is None:
+            return "-"
+        return f"{self._eclipse_clock(seen['visible_start'])}-{self._eclipse_clock(seen['visible_end'])}"
+
+    def _lunar_eclipses_view(self) -> SimpleNamespace:
+        """What the eclipse finder has to know to list the eclipses of the Moon."""
+        clock, span = self._eclipse_clock, self._eclipse_span
+        names = (("P1", "Penumbra begins"), ("U1", "Partial begins"), ("U2", "Total begins"),
+                 ("U3", "Total ends"), ("U4", "Partial ends"), ("P4", "Penumbra ends"))
+
+        def describe(e) -> str:
             c = e["contacts"]
             greatest = self.in_observer_clock(e["greatest"])
             text = (f"{e['kind']} eclipse, greatest {greatest:%Y-%m-%d %H:%M}. "
@@ -1232,104 +1331,147 @@ class PlanningMixin:
             if c["U2"] is not None:
                 text += f", total {clock(c['U2'])}-{clock(c['U3'])}"
             if e["visible_start"] is None:
-                text += ". The Moon is below your horizon throughout."
-            else:
-                text += f". The Moon is up in your sky {visible_span(e)}."
-            desc_var.set(text)
+                return text + ". The Moon is below your horizon throughout."
+            return text + f". The Moon is up in your sky {span(e)}."
 
-        # Searched for once, as the window opens - a decade of them takes a
-        # second or so - and only sifted again when a box is ticked
-        try:
-            found = astro.find_lunar_eclipses(self.dt_local, 365.25 * self.ECLIPSE_SCAN_YEARS)
-            failed = None
-        except ValueError as e:
-            # Scan start outside the bundled ephemeris kernel range
-            found, failed = [], str(e)
+        def row(e) -> str:
+            greatest = self.in_observer_clock(e["greatest"])
+            umbral = f"{e['umbral_magnitude']:.2f}" if e["umbral_magnitude"] > 0 else "-"
+            moon_alt = f"{e['moon_alt']:+.0f}°"
+            return (f"{greatest:%Y-%m-%d %a %H:%M}  {e['kind']:<11}{umbral:>6}"
+                    f"{e['penumbral_magnitude']:>11.2f}  {span(e):<14}"
+                    f"{moon_alt:<8}  {self._sky_of(e)}")
 
-        def rescan():
-            nonlocal eclipses
-            listbox.delete(0, tk.END)
-            self._eclipse_visible_only = visible_only_var.get()
-            self._eclipse_penumbral = penumbral_var.get()
-            if failed is not None:
-                eclipses = []
-                desc_var.set(failed)
-                return
-            eclipses = [e for e in found
-                        if (self._eclipse_penumbral or e["kind"] != "Penumbral")
-                        and (not self._eclipse_visible_only or e["visible_start"] is not None)]
+        def export(e) -> tuple:
+            greatest = self.in_observer_clock(e["greatest"])
+            contacts = [self.in_observer_clock(e["contacts"][key]).strftime("%Y-%m-%d %H:%M")
+                        if e["contacts"][key] is not None else "" for key, _ in names]
+            # No umbral magnitude for a Moon that never reaches the umbra:
+            # the figure is then negative, and means nothing to a reader
+            umbral = e["umbral_magnitude"] > 0
+            times = ", ".join(f"{title.lower()} {clock(e['contacts'][key])}"
+                              for key, title in names if e["contacts"][key] is not None)
+            return ([f"{greatest:%Y-%m-%d %H:%M}", e["kind"],
+                     f"{e['umbral_magnitude']:.3f}" if umbral else "",
+                     f"{e['penumbral_magnitude']:.3f}"] + contacts
+                    + [span(e), f"{e['moon_alt']:+.0f}", self._sky_of(e)],
+                    {
+                "summary": f"MoonRTX: {e['kind'].lower()} lunar eclipse",
+                # The whole eclipse, penumbra to penumbra; the description
+                # says when the Moon is up here
+                "start": e["contacts"]["P1"], "end": e["contacts"]["P4"],
+                "description": (f"Greatest at {greatest:%Y-%m-%d %H:%M}, "
+                                + (f"umbral magnitude {e['umbral_magnitude']:.2f}, " if umbral else "")
+                                + f"penumbral magnitude {e['penumbral_magnitude']:.2f}. "
+                                f"Times: {times}. Moon up here: {span(e)}."),
+            })
 
-            if not eclipses:
-                desc_var.set("")
-                message = "  No eclipses found in the scanned period."
-                if self._eclipse_visible_only:
-                    message += "  Untick the first box to include the ones below your horizon."
-                listbox.insert(tk.END, message)
-                return
+        return SimpleNamespace(
+            caption="Eclipses of the Moon",
+            # Laid out as the clair-obscur finder's columns are, h☾ the Moon's
+            # altitude in the observer's sky at greatest eclipse, its field one
+            # narrower in the header to take the sign's extra width
+            header=(f"{'Greatest (local)':<22}{'Type':<11}{'Umbral':>6}{'Penumbral':>11}  "
+                    f"{'Visible here':<14}{'h☾':<7}  {'Sky':<8}"),
+            visible_only="Only when the Moon is up in my sky",
+            unseen="the ones below your horizon",
+            file_name="lunar_eclipses",
+            columns=(["Greatest", "Type", "Umbral magnitude", "Penumbral magnitude"]
+                     + [f"{title} ({key})" for key, title in names]
+                     + ["Moon up here", "Moon altitude at greatest (deg)", "Sky"]),
+            find=astro.find_lunar_eclipses,
+            seen=lambda e: e["visible_start"] is not None,
+            moment=lambda e: e["greatest"],
+            describe=describe, row=row, export=export)
 
-            for e in eclipses:
-                greatest = self.in_observer_clock(e["greatest"])
-                umbral = f"{e['umbral_magnitude']:.2f}" if e["umbral_magnitude"] > 0 else "-"
-                moon_alt = f"{e['moon_alt']:+.0f}°"
-                listbox.insert(tk.END,
-                               f"{greatest:%Y-%m-%d %a %H:%M}  {e['kind']:<11}{umbral:>6}"
-                               f"{e['penumbral_magnitude']:>11.2f}  {visible_span(e):<14}"
-                               f"{moon_alt:<8}  {self._sky_of(e)}")
-            listbox.selection_set(0)
-            show_description()
+    def _solar_eclipses_view(self) -> SimpleNamespace:
+        """
+        What the eclipse finder has to know to list the eclipses of the Sun.
 
-        def go_to(event=None):
-            selection = listbox.curselection()
-            if not eclipses or not selection or selection[0] >= len(eclipses):
-                return
-            self._go_to_moment(self.in_observer_clock(eclipses[selection[0]]["greatest"]))
+        Unlike the Moon's, such an eclipse is another one from every place, and
+        from most of them none at all: what is listed is what it comes to here,
+        beside what it comes to where it is deepest. The time is the one most
+        of the Sun is hidden at here - or, with nothing of it seen from here,
+        the greatest eclipse on the Earth.
+        """
+        clock, span = self._eclipse_clock, self._eclipse_span
+        names = (("C1", "Partial begins"), ("C2", "Total or annular begins"),
+                 ("C3", "Total or annular ends"), ("C4", "Partial ends"))
 
-        listbox.bind('<<ListboxSelect>>', show_description)
-        listbox.bind('<Double-Button-1>', go_to)
-        listbox.bind('<Return>', go_to)
+        def moment(e) -> datetime:
+            return (e["here"] or e)["greatest"]
 
-        def results_for_export():
-            """The listed eclipses as a table and as calendar entries."""
-            names = (("P1", "Penumbra begins"), ("U1", "Partial begins"), ("U2", "Total begins"),
-                     ("U3", "Total ends"), ("U4", "Partial ends"), ("P4", "Penumbra ends"))
-            columns = (["Greatest", "Type", "Umbral magnitude", "Penumbral magnitude"]
-                       + [f"{title} ({key})" for key, title in names]
-                       + ["Moon up here", "Moon altitude at greatest (deg)", "Sky"])
-            rows, entries = [], []
-            for e in eclipses:
-                greatest = self.in_observer_clock(e["greatest"])
-                contacts = [self.in_observer_clock(e["contacts"][key]).strftime("%Y-%m-%d %H:%M")
-                            if e["contacts"][key] is not None else "" for key, _ in names]
-                # No umbral magnitude for a Moon that never reaches the umbra:
-                # the figure is then negative, and means nothing to a reader
-                umbral = e["umbral_magnitude"] > 0
-                rows.append([f"{greatest:%Y-%m-%d %H:%M}", e["kind"],
-                             f"{e['umbral_magnitude']:.3f}" if umbral else "",
-                             f"{e['penumbral_magnitude']:.3f}"] + contacts
-                            + [visible_span(e), f"{e['moon_alt']:+.0f}", self._sky_of(e)])
-                times = ", ".join(f"{title.lower()} {clock(e['contacts'][key])}"
-                                  for key, title in names if e["contacts"][key] is not None)
-                entries.append({
-                    "summary": f"MoonRTX: {e['kind'].lower()} lunar eclipse",
-                    # The whole eclipse, penumbra to penumbra; the description
-                    # says when the Moon is up here
-                    "start": e["contacts"]["P1"], "end": e["contacts"]["P4"],
-                    "description": (f"Greatest at {greatest:%Y-%m-%d %H:%M}, "
-                                    + (f"umbral magnitude {e['umbral_magnitude']:.2f}, " if umbral else "")
-                                    + f"penumbral magnitude {e['penumbral_magnitude']:.2f}. "
-                                    f"Times: {times}. Moon up here: {visible_span(e)}."),
+        def central(here) -> str:
+            """How long the eclipse is total or annular here, and from when to when."""
+            c = here["contacts"]
+            lasts = round((c["C3"] - c["C2"]).total_seconds())
+            return (f"{here['kind'].lower()} for {lasts // 60} min {lasts % 60} s, "
+                    f"{clock(c['C2'], True)}-{clock(c['C3'], True)}")
+
+        def describe(e) -> str:
+            greatest, here = self.in_observer_clock(moment(e)), e["here"]
+            on_earth = f"{e['kind']} eclipse somewhere on Earth"
+            if here is None:
+                return (f"{on_earth}, greatest {greatest:%Y-%m-%d %H:%M}, "
+                        f"{clock(e['start'])}-{clock(e['end'])}. Nothing of it is seen from your place.")
+            hidden = ("the whole Sun" if here["kind"] == "Total" else
+                      f"{here['magnitude'] * 100:.0f}% of the Sun's diameter and "
+                      f"{here['covered'] * 100:.0f}% of its disk")
+            text = (f"{on_earth}, {here['kind'].lower()} from your place: greatest "
+                    f"{greatest:%Y-%m-%d %H:%M}, {hidden} hidden. Seen {span(here)}")
+            if here["kind"] != "Partial":
+                text += f", {central(here)}"
+            if not here["sun_up_at_greatest"]:
+                text += (", the Sun rising with the eclipse past its greatest"
+                         if here["visible_start"] == here["greatest"] else
+                         ", the Sun setting before the eclipse is at its greatest")
+            return text + "."
+
+        def row(e) -> str:
+            greatest, here = self.in_observer_clock(moment(e)), e["here"]
+            text = f"{greatest:%Y-%m-%d %a %H:%M}  {e['kind']:<10}"
+            if here is None:
+                return text + f"{'-':<10}{'-':>9}{'-':>9}  {'-':<14}-"
+            return text + (f"{here['kind']:<10}{here['magnitude']:>9.2f}"
+                           f"{here['covered'] * 100:>8.0f}%  {span(here):<14}"
+                           f"{round(here['sun_alt']):+d}°")
+
+        def export(e) -> tuple:
+            greatest, here = self.in_observer_clock(moment(e)), e["here"]
+            if here is None:
+                return ([f"{greatest:%Y-%m-%d %H:%M}", e["kind"]] + [""] * (len(columns) - 2),
+                        {
+                    "summary": f"MoonRTX: {e['kind'].lower()} solar eclipse, not seen here",
+                    "start": e["start"], "end": e["end"],
+                    "description": describe(e),
                 })
-            return columns, rows, entries
+            contacts = [self.in_observer_clock(here["contacts"][key]).strftime("%Y-%m-%d %H:%M:%S")
+                        if here["contacts"][key] is not None else "" for key, _ in names]
+            return ([f"{greatest:%Y-%m-%d %H:%M}", e["kind"], here["kind"],
+                     f"{here['magnitude']:.3f}", f"{here['covered'] * 100:.1f}"] + contacts
+                    + [span(here), f"{round(here['sun_alt']):+d}"],
+                    {
+                "summary": f"MoonRTX: {here['kind'].lower()} solar eclipse",
+                # As much of it as is seen from here
+                "start": here["visible_start"], "end": here["visible_end"],
+                "description": describe(e),
+            })
 
-        self._results_actions(dialog, go_to, results_for_export, lambda: "lunar_eclipses")
-
-        rescan()
-
-        # Not modal, so the renderer's mouse stays in use while the list is
-        # open; the keys that would open another window over it stay held
-        # (see moon_renderer.window_holds_key)
-        # Tall enough at first for the whole list
-        self._show_results_window(win, self.ECLIPSE_WINDOW, listbox=listbox, rows=listbox.size())
+        columns = (["Greatest", "Type on Earth", "Type here", "Magnitude", "Disk hidden (%)"]
+                   + [f"{title} ({key})" for key, title in names]
+                   + ["Seen here", "Sun altitude at greatest (deg)"])
+        return SimpleNamespace(
+            caption="Eclipses of the Sun",
+            # h☉ the Sun's altitude in the observer's sky at the time listed
+            header=(f"{'Greatest (local)':<22}{'On Earth':<10}{'Here':<10}{'Magnitude':>9}"
+                    f"{'Hidden':>9}  {'Seen here':<14}{'h☉':<7}"),
+            visible_only="Only those seen from my place",
+            unseen="the ones seen only from elsewhere",
+            file_name="solar_eclipses",
+            columns=columns,
+            find=astro.find_solar_eclipses,
+            seen=lambda e: e["here"] is not None,
+            moment=moment, describe=describe, row=row, export=export)
 
     def _label_on_moon_box(self, parent, feature: MoonFeature) -> ttk.Checkbutton:
         """
